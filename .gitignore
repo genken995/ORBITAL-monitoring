@@ -1,0 +1,32 @@
+# --- Dépendances et Runtime ---
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.vscode/
+.idea/
+.DS_Store
+
+# --- DONNÉES DYNAMIQUES (Le gros du volume) ---
+# On ignore tout le dossier data car il contient l'état changeant et les caches
+data/cache/
+data/state/
+data/snapshots/
+data/history/
+data/tle-history/
+
+# --- DOSSIER TLE ---
+# On ignore les catalogues téléchargés et les versions compilées
+TLE/
+saved_plots/
+
+# --- FICHIERS DE CONFIG SENSIBLES ---
+# Ne jamais envoyer tes accès SpaceTrack ou tes clés API sur GitHub
+.env
+.credentials.json
+data/cache/.credentials.json
+
+# --- LOGS ET TEMPORAIRE ---
+*.log
+*.tmp
+.cache/

@@ -1,0 +1,110 @@
+/* ─── Space weather ──────────────────────────────────────────────────────────── */
+#weather-body { padding: 9px 13px 11px; display: flex; flex-direction: column; gap: 9px; }
+
+.kp-row { display: flex; align-items: center; gap: 9px; }
+.kp-label {
+  font-family: var(--mono); font-size: 9px; font-weight: 600;
+  color: var(--text-dim); width: 16px; letter-spacing: .06em;
+}
+.kp-bar-wrap {
+  flex: 1; height: 6px; background: rgba(255,255,255,.06);
+  border-radius: 4px; overflow: hidden;
+}
+.kp-bar {
+  height: 100%; border-radius: 4px;
+  transition: width .5s cubic-bezier(.4,0,.2,1), background .5s;
+  background: var(--kp-low);
+  box-shadow: 0 0 6px currentColor;
+}
+.kp-value {
+  font-family: var(--mono); font-size: 15px; font-weight: 700;
+  color: var(--text-bright); width: 32px; text-align: right;
+}
+
+.noaa-scales { display: flex; gap: 5px; }
+.scale-chip {
+  font-family: var(--mono); font-size: var(--fs-sm); padding: 3px 9px;
+  border-radius: var(--r-sm); border: 1px solid var(--border);
+  background: var(--bg2); color: var(--text-dim);
+  transition: all var(--t-base);
+}
+.scale-chip.lvl1,.scale-chip.lvl2 {
+  border-color: rgba(240,187,14,.38); color: var(--warn);
+  background: rgba(240,187,14,.07);
+}
+.scale-chip.lvl3,.scale-chip.lvl4,.scale-chip.lvl5 {
+  border-color: rgba(240,83,83,.38); color: var(--critical);
+  background: rgba(240,83,83,.07);
+}
+
+#kp-chart { width: 100%; border-radius: var(--r-sm); opacity: .9; }
+
+.forecast-row { display: flex; gap: 3px; }
+.forecast-day {
+  flex: 1; text-align: center; padding: 4px 2px;
+  border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg2);
+  transition: border-color var(--t-base);
+}
+.forecast-day:hover { border-color: var(--border2); }
+.forecast-day .fd-label {
+  font-size: 8px; color: var(--text-muted); font-family: var(--mono);
+  display: block; margin-bottom: 1px; letter-spacing: .06em;
+}
+.forecast-day .fd-val {
+  font-size: var(--fs-xs); color: var(--text); font-family: var(--mono);
+  display: block; font-weight: 600;
+}
+
+.muted-ts { font-size: 9px; color: var(--text-muted); font-family: var(--mono); }
+
+/* ─── Launches ───────────────────────────────────────────────────────────────── */
+.launch-row {
+  padding: 7px 12px 6px; border-bottom: 1px solid rgba(79,143,248,.06);
+  cursor: pointer; transition: background var(--t-fast);
+}
+.launch-row:hover { background: rgba(79,143,248,.06); }
+
+/* Inner flex with status dot */
+.launch-row-inner {
+  display: flex; align-items: flex-start; gap: 9px;
+}
+.launch-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+
+/* Status dot */
+.launch-status-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+  margin-top: 4px;
+  background: var(--text-muted);
+}
+.launch-status-dot.go   { background: var(--ok);       box-shadow: 0 0 5px rgba(34,212,100,.5); }
+.launch-status-dot.hold { background: var(--warn);     box-shadow: 0 0 5px rgba(240,187,14,.4); }
+.launch-status-dot.fail { background: var(--critical); box-shadow: 0 0 5px rgba(240,83,83,.4); }
+.launch-status-dot.tbd  { background: var(--text-dim); }
+
+/* Name row */
+.launch-name-row {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+}
+.launch-name {
+  font-size: var(--fs-sm); color: var(--text-bright);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Orbit type badge */
+.launch-orbit-badge {
+  font-family: var(--mono); font-size: 8px; font-weight: 600;
+  padding: 0 5px; border-radius: 2px; letter-spacing: .06em;
+  flex-shrink: 0; line-height: 14px;
+  background: var(--blue-dim); color: var(--blue);
+  border: 1px solid rgba(79,143,248,.25);
+}
+
+/* Meta row */
+.launch-meta {
+  display: flex; justify-content: space-between; align-items: center;
+}
+.launch-provider  { font-size: var(--fs-xs); color: var(--text-dim); }
+.launch-countdown { font-family: var(--mono); font-size: var(--fs-xs); }
+.launch-countdown.soon   { color: var(--ok); }
+.launch-countdown.active { color: var(--critical); font-weight: 600; }
+.launch-countdown.future { color: var(--text-dim); }

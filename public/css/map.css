@@ -1,0 +1,249 @@
+/* ─── Map ────────────────────────────────────────────────────────────────────── */
+#map-wrap   { flex: 1; position: relative; min-width: 0; }
+#threat-map { position: absolute; inset: 0; }
+
+/* ── Legend ── */
+#map-legend {
+  position: absolute; bottom: 32px; left: 12px; z-index: 900;
+  background: var(--bg-glass); border: 1px solid var(--border);
+  border-radius: var(--r-md); padding: 9px 12px;
+  display: flex; flex-direction: column; gap: 5px;
+  pointer-events: none;
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(10px) saturate(160%);
+  min-width: 154px;
+}
+.leg-section-title {
+  font-family: var(--mono); font-size: 8px; font-weight: 600;
+  color: var(--text-muted); letter-spacing: .15em; text-transform: uppercase;
+  margin-bottom: 1px;
+}
+.leg-divider {
+  height: 1px; background: var(--border); margin: 2px 0;
+}
+.leg-item {
+  display: flex; align-items: center; gap: 8px;
+  font-size: var(--fs-xs); font-family: var(--mono); color: var(--text-dim);
+  line-height: 1;
+}
+.leg-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+.leg-dot.critical { background: var(--critical); box-shadow: 0 0 5px rgba(240,83,83,.7); }
+.leg-dot.high     { background: #fb6b3c;         box-shadow: 0 0 5px rgba(251,107,60,.7); }
+.leg-dot.elevated { background: var(--watch);    box-shadow: 0 0 5px rgba(251,138,48,.6); }
+.leg-dot.low      { background: #eab308;         box-shadow: 0 0 5px rgba(234,179,8,.6); }
+.leg-dot.watch    { background: var(--watch);    box-shadow: 0 0 5px rgba(251,138,48,.7); }
+.leg-dot.routine  { background: #475569; }
+.leg-dot.observer { background: var(--blue);     box-shadow: 0 0 7px var(--blue-glow); }
+.leg-dot.launch   { background: var(--watch);    box-shadow: 0 0 5px rgba(251,138,48,.6); }
+
+/* GPSJAM gradient swatch (rectangle) */
+.leg-swatch-gpsjam {
+  width: 18px; height: 8px; border-radius: 2px; flex-shrink: 0;
+  background: linear-gradient(to right, #ffd200 0%, #ffa500 40%, #f05353 100%);
+  box-shadow: 0 0 4px rgba(240,83,83,.3);
+}
+
+/* ── Map statusbar ── */
+#map-statusbar {
+  position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 900;
+  background: var(--bg-glass); border: 1px solid var(--border);
+  border-radius: 12px; padding: 3px 18px;
+  font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-dim);
+  pointer-events: none; white-space: nowrap;
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-xs);
+}
+
+/* ── Layer toggle — grouped pill cluster ── */
+#map-overlay-btn {
+  position: absolute; top: 10px; left: 10px; z-index: 900;
+  display: flex; flex-direction: column; gap: 5px; align-items: flex-start;
+}
+/* Collapsed: hide all button groups + GPSJAM panel */
+#map-overlay-btn.collapsed .map-btn-group,
+#map-overlay-btn.collapsed .gpsjam-panel { display: none; }
+#map-overlay-btn.collapsed #map-overlay-toggle { border-radius: var(--r-md); }
+
+/* Collapse toggle button */
+#map-overlay-toggle {
+  display: flex; align-items: center; gap: 5px;
+  background: var(--bg-glass); border: 1px solid var(--border);
+  border-radius: var(--r-md) var(--r-md) var(--r-sm) var(--r-sm);
+  padding: 4px 10px;
+  font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-dim);
+  cursor: pointer; white-space: nowrap;
+  backdrop-filter: blur(10px) saturate(160%);
+  box-shadow: var(--shadow-sm);
+  transition: color var(--t-fast), background var(--t-fast);
+}
+#map-overlay-toggle:hover { color: var(--text); background: rgba(255,255,255,.06); }
+
+.map-btn-group {
+  display: flex;
+  background: var(--bg-glass);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  backdrop-filter: blur(10px) saturate(160%);
+  box-shadow: var(--shadow-sm);
+}
+.map-btn {
+  font-family: var(--mono); font-size: var(--fs-xs);
+  padding: 6px 12px;
+  border: none;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background var(--t-base), color var(--t-base);
+  white-space: nowrap;
+}
+.map-btn:last-child { border-right: none; }
+.map-btn:hover  { background: rgba(255,255,255,.06); color: var(--text); }
+.map-btn.active { background: var(--blue-dim); color: var(--blue); }
+
+/* ── Refresh rate selector (inline in map-btn-group) ── */
+.map-refresh-label {
+  display: flex; align-items: center; gap: 5px;
+  padding: 0 10px; height: 100%;
+  border-right: 1px solid var(--border);
+  color: var(--text-muted); font-size: var(--fs-xs); font-family: var(--mono);
+  cursor: default; white-space: nowrap;
+}
+.map-refresh-label:last-child { border-right: none; }
+.map-refresh-sel {
+  background: transparent; border: none; outline: none;
+  color: var(--text); font-family: var(--mono); font-size: var(--fs-xs);
+  cursor: pointer; padding: 0;
+  -webkit-appearance: none; -moz-appearance: none; appearance: none;
+}
+.map-refresh-sel option { background: var(--bg-panel); color: var(--text); }
+
+/* ─── Leaflet theme overrides ────────────────────────────────────────────────── */
+.leaflet-control-attribution { font-size: 8px !important; opacity: .35 !important; }
+.leaflet-control-zoom a {
+  background: rgba(7,14,32,.92) !important; color: #88aaff !important;
+  border-color: rgba(79,143,248,.28) !important;
+}
+.leaflet-popup-content-wrapper {
+  background: rgba(7,14,32,.96) !important; color: var(--text) !important;
+  border: 1px solid var(--border2) !important; border-radius: var(--r-md) !important; font-size: var(--fs-sm);
+  box-shadow: var(--shadow-md) !important;
+}
+.leaflet-popup-tip { background: rgba(7,14,32,.96) !important; }
+.leaflet-tooltip {
+  background: rgba(7,14,32,.93) !important; color: var(--text) !important;
+  border: 1px solid var(--border2) !important;
+  font-family: var(--mono); font-size: var(--fs-xs) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+/* ─── Elevation ring labels ──────────────────────────────────────────────────── */
+.ring-label {
+  font-family: var(--mono); font-size: var(--fs-xs); color: rgba(79,143,248,.72);
+  background: rgba(2,9,18,.75); padding: 1px 5px; border-radius: var(--r-xs);
+  white-space: nowrap; pointer-events: none; user-select: none;
+}
+.ring-tooltip {
+  background: rgba(7,14,32,.93) !important; border: 1px solid var(--border) !important;
+  color: var(--text) !important; font-family: var(--mono); font-size: var(--fs-sm);
+  padding: 7px 11px !important; border-radius: var(--r-md) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+.ring-tooltip::before { display: none; }
+
+/* ─── Satellite name labels ──────────────────────────────────────────────────── */
+.sat-name-label {
+  font-family: var(--mono); font-size: var(--fs-xs); font-weight: 500;
+  background: rgba(2,9,18,.84); padding: 1px 5px; border-radius: var(--r-xs);
+  border: 1px solid currentColor; white-space: nowrap;
+  pointer-events: none; transition: opacity var(--t-base);
+}
+
+/* ─── Launch corridor label ──────────────────────────────────────────────────── */
+.launch-orbit-label {
+  background: rgba(251,138,48,.88); color: #fff; border-radius: var(--r-xs);
+  padding: 2px 8px; font-size: var(--fs-xs); font-family: var(--mono);
+  white-space: nowrap; pointer-events: none;
+}
+
+/* ─── GPSJAM legend & panel ──────────────────────────────────────────────────── */
+.leg-gpsjam { opacity: .9; }
+.leg-gpsjam.hidden { display: none !important; }
+
+/* GPSJAM panel — nested inside #map-overlay-btn, no longer absolute */
+.gpsjam-panel {
+  position: relative; z-index: 900;
+  background: var(--bg-glass); border: 1px solid var(--border);
+  border-radius: var(--r-lg); padding: 0; min-width: 236px;
+  font-family: var(--mono); font-size: var(--fs-sm); color: var(--text);
+  backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+.gpsjam-panel.hidden { display: none; }
+
+/* Panel header */
+.gpsjam-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 12px 8px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(79,143,248,.04);
+}
+.gpsjam-panel-title {
+  font-weight: 600; color: var(--blue); letter-spacing: .06em; font-size: var(--fs-sm);
+}
+.gpsjam-src-link {
+  font-size: 9px; color: var(--text-muted); text-decoration: none;
+  letter-spacing: .04em; transition: color var(--t-base);
+}
+.gpsjam-src-link:hover { color: var(--text-dim); }
+.gpsjam-close-btn {
+  background: none; border: none; color: var(--text-muted); cursor: pointer;
+  font-size: 11px; padding: 2px 5px; border-radius: var(--r-xs);
+  transition: color var(--t-fast), background var(--t-fast);
+}
+.gpsjam-close-btn:hover { color: var(--critical); background: rgba(240,83,83,.1); }
+
+/* Section body */
+.gpsjam-section-label {
+  font-size: 9px; font-weight: 600; color: var(--text-muted);
+  letter-spacing: .12em; text-transform: uppercase;
+  padding: 7px 12px 3px;
+}
+.gpsjam-row { display: flex; gap: 6px; align-items: center; padding: 0 12px 6px; }
+.gpsjam-sel {
+  flex: 1; background: var(--bg2); border: 1px solid var(--border);
+  color: var(--text); font-family: var(--mono); font-size: var(--fs-sm);
+  padding: 4px 8px; border-radius: var(--r-sm); cursor: pointer;
+  transition: border-color var(--t-base);
+}
+.gpsjam-sel:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 2px var(--blue-dim); }
+.gpsjam-load-btn {
+  padding: 4px 10px; border-radius: var(--r-sm);
+  border: 1px solid var(--border2); background: var(--blue-dim); color: var(--blue);
+  font-family: var(--mono); font-size: var(--fs-sm); cursor: pointer;
+  white-space: nowrap; transition: all var(--t-base); flex-shrink: 0;
+}
+.gpsjam-load-btn:hover { background: var(--blue-mid); border-color: var(--border3); color: var(--text-bright); }
+
+/* Status row at the bottom */
+.gpsjam-status-row {
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 12px 8px;
+  border-top: 1px solid var(--border);
+  margin-top: 2px;
+}
+.gpsjam-status-dot {
+  width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+  background: var(--text-muted); transition: background var(--t-base), box-shadow var(--t-base);
+}
+.gpsjam-status-dot.ok      { background: var(--ok);   box-shadow: 0 0 5px rgba(34,212,100,.5); }
+.gpsjam-status-dot.loading { background: var(--blue); animation: pulse 1.2s ease-in-out infinite; }
+.gpsjam-status-dot.error   { background: var(--critical); }
+.gpsjam-status {
+  font-size: var(--fs-xs); color: var(--text-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}

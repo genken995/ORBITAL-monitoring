@@ -1,0 +1,183 @@
+/* ─── Status bar ─────────────────────────────────────────────────────────────── */
+#statusbar {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: var(--sb-h); z-index: 1000;
+  background: rgba(2,9,18,.97);
+  backdrop-filter: blur(12px) saturate(200%);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 16px; gap: 0;
+  /* Subtle blue line at very bottom */
+  box-shadow:
+    0 1px 0 rgba(79,143,248,.09),
+    0 2px 12px rgba(0,0,0,.6);
+}
+
+/* ── Zones ── */
+#sb-left   { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+#sb-center { display: flex; align-items: center; gap: 5px; margin: 0 auto; padding: 0 20px; }
+#sb-right  { display: flex; align-items: center; gap: 5px; flex-shrink: 0; margin-left: auto; }
+
+/* ── Vertical separator ── */
+.sb-sep {
+  width: 1px; height: 18px; flex-shrink: 0;
+  background: var(--border2); margin: 0 8px;
+  opacity: .7;
+}
+
+/* ── Logo ── */
+#sb-logo {
+  font-family: var(--mono); font-weight: 600; font-size: 13px;
+  color: var(--blue); letter-spacing: .18em;
+  text-shadow: 0 0 16px rgba(79,143,248,.6);
+  user-select: none;
+}
+
+/* ── UTC clock ── */
+#sb-utc {
+  font-family: var(--mono); font-size: var(--fs-xs);
+  color: var(--text-dim); letter-spacing: .04em;
+  min-width: 120px; /* prevent reflow as digits change */
+}
+.sb-mono { font-family: var(--mono); }
+
+/* ── Space-weather group label ── */
+.sb-wx-label {
+  font-family: var(--mono); font-size: 8px; font-weight: 600;
+  color: var(--text-muted); letter-spacing: .14em;
+  padding-right: 6px; border-right: 1px solid var(--border);
+  margin-right: 2px; white-space: nowrap;
+  text-transform: uppercase;
+}
+
+/* ── Badges (weather) ── */
+.sb-badge {
+  font-family: var(--mono); font-size: var(--fs-xs);
+  padding: 2px 8px; border-radius: var(--r-xs);
+  border: 1px solid var(--border); background: var(--bg2);
+  color: var(--text-dim); white-space: nowrap;
+  transition: border-color var(--t-base), color var(--t-base), background var(--t-base);
+}
+.sb-badge.active { border-color: rgba(34,212,100,.4); color: var(--ok); background: rgba(34,212,100,.06); }
+.sb-R.lvl1,.sb-R.lvl2  { border-color: rgba(251,138,48,.42); color: var(--watch);    background: rgba(251,138,48,.06); }
+.sb-R.lvl3,.sb-R.lvl4,.sb-R.lvl5 { border-color: rgba(240,83,83,.42);  color: var(--critical); background: rgba(240,83,83,.06); }
+.sb-G.lvl1              { border-color: rgba(34,212,100,.42); color: var(--ok);       background: rgba(34,212,100,.06); }
+.sb-G.lvl2,.sb-G.lvl3   { border-color: rgba(251,138,48,.42); color: var(--watch);    background: rgba(251,138,48,.06); }
+.sb-G.lvl4,.sb-G.lvl5   { border-color: rgba(240,83,83,.42);  color: var(--critical); background: rgba(240,83,83,.06); }
+
+/* ── Provider badges ── */
+.sb-providers {
+  display: flex; align-items: center; gap: 3px;
+}
+.sb-provider {
+  font-family: var(--mono); font-size: 9px; font-weight: 600;
+  padding: 2px 5px; border-radius: var(--r-xs);
+  border: 1px solid var(--border); background: var(--bg2);
+  color: var(--text-muted); cursor: default; letter-spacing: .06em;
+  transition: border-color var(--t-base), color var(--t-base), background var(--t-base);
+}
+.sb-provider.ok    { border-color: rgba(34,212,100,.35);  color: var(--ok);       background: rgba(34,212,100,.06); }
+.sb-provider.warn  { border-color: rgba(240,187,14,.35);  color: var(--warn);     background: rgba(240,187,14,.06); }
+.sb-provider.error { border-color: rgba(240,83,83,.35);   color: var(--critical); background: rgba(240,83,83,.06);  }
+
+/* ── Action buttons (3D, ⚙) ── */
+.sb-action-btn {
+  font-family: var(--mono); font-size: var(--fs-xs);
+  padding: 3px 10px; border-radius: var(--r-sm);
+  border: 1px solid var(--border2); background: var(--blue-dim);
+  color: var(--blue); cursor: pointer; white-space: nowrap;
+  transition: all var(--t-base);
+  text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+}
+.sb-action-btn:hover {
+  background: var(--blue-mid); border-color: var(--border3);
+  color: var(--text-bright);
+  box-shadow: 0 0 10px rgba(79,143,248,.18);
+}
+.sb-action-icon {
+  padding: 3px 8px; background: none; border-color: var(--border);
+  color: var(--text-dim);
+}
+.sb-action-icon:hover {
+  background: rgba(255,255,255,.06); border-color: var(--border2);
+  color: var(--text); box-shadow: none;
+}
+
+/* ── Legacy sb-link (backwards compat) ── */
+.sb-link {
+  font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-dim);
+  text-decoration: none; background: none; border: none;
+  cursor: pointer; padding: 2px 7px; border-radius: var(--r-xs);
+  transition: color var(--t-base);
+}
+.sb-link:hover { color: var(--blue); }
+
+/* ─── SSE connection dot ─────────────────────────────────────────────────────── */
+.sb-sse-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+  background: var(--text-dim); transition: background var(--t-slow), box-shadow var(--t-slow);
+}
+.sb-sse-dot.connected    { background: var(--ok); box-shadow: 0 0 7px rgba(34,212,100,.55); }
+.sb-sse-dot.disconnected { background: var(--critical); box-shadow: 0 0 7px rgba(240,83,83,.45); }
+
+/* ─── Confidence badge (statusbar) ──────────────────────────────────────────── */
+.sb-confidence {
+  font-family: var(--mono); font-size: var(--fs-xs); padding: 3px 10px;
+  border-radius: var(--r-sm); font-weight: 600; cursor: pointer;
+  transition: all var(--t-base); letter-spacing: .05em;
+  border: 1px solid var(--border); background: var(--bg2);
+  color: var(--text-dim);
+}
+.sb-confidence:hover { filter: brightness(1.15); }
+.sb-confidence.grade-A { border-color: rgba(34,212,100,.48);  color: #22d464; background: rgba(34,212,100,.09); }
+.sb-confidence.grade-B { border-color: rgba(110,231,183,.3);  color: #6ee7b7; background: rgba(34,212,100,.06); }
+.sb-confidence.grade-C { border-color: rgba(240,187,14,.38);  color: var(--warn); background: rgba(240,187,14,.07); }
+.sb-confidence.grade-D { border-color: rgba(251,138,48,.38);  color: var(--watch); background: rgba(251,138,48,.07); }
+.sb-confidence.grade-F { border-color: rgba(240,83,83,.38);   color: var(--critical); background: rgba(240,83,83,.07); }
+
+/* ─── Alert ticker — kept hidden for JS compat ────────────────────────────────── */
+#alert-ticker { display: none; }
+.ticker-item, .ticker-idle, .ticker-sep, .ticker-prefix, .ticker-prefix-dot { display: none; }
+
+/* ─── SDA status bar additions ───────────────────────────────────────────────── */
+
+/* Constellation health badge */
+.sb-const {
+  font-size: 9px; letter-spacing: .05em;
+  transition: border-color var(--t-base), color var(--t-base), background var(--t-base);
+}
+.sb-const-nominal  { border-color: rgba(34,212,100,.35);  color: #22d464; background: rgba(34,212,100,.07); }
+.sb-const-degraded { border-color: rgba(251,138,48,.4);   color: var(--watch);    background: rgba(251,138,48,.07); }
+.sb-const-critical { border-color: rgba(240,83,83,.4);    color: var(--critical); background: rgba(240,83,83,.07);
+  animation: pulse-border 2s ease infinite; }
+
+@keyframes pulse-border {
+  0%,100% { box-shadow: none; }
+  50%      { box-shadow: 0 0 8px rgba(240,83,83,.4); }
+}
+
+/* SITREP button — threat-level tinted */
+.sb-sitrep-btn {
+  font-weight: 600; letter-spacing: .06em; border-color: var(--border2);
+}
+.sb-sitrep-nominal  { border-color: rgba(34,212,100,.35);  color: #22d464; background: rgba(34,212,100,.08); }
+.sb-sitrep-elevated { border-color: rgba(251,138,48,.45);  color: var(--watch);    background: rgba(251,138,48,.09); }
+.sb-sitrep-high {
+  border-color: rgba(240,83,83,.5); color: var(--critical); background: rgba(240,83,83,.1);
+  animation: pulse-border 1.8s ease infinite;
+}
+
+/* SDA action button */
+.sb-sda-btn {
+  background: rgba(79,143,248,.12); border-color: rgba(79,143,248,.35);
+  color: var(--blue); font-weight: 700; letter-spacing: .08em;
+}
+.sb-sda-btn:hover { background: rgba(79,143,248,.22); }
+
+/* ─── Panel refresh indicator ────────────────────────────────────────────────── */
+.panel-header.refreshing .panel-title::after {
+  content: ''; display: inline-block;
+  width: 6px; height: 6px; margin-left: 7px;
+  border-radius: 50%; border: 1px solid var(--border2); border-top-color: var(--blue);
+  animation: spin .7s linear infinite; vertical-align: middle;
+}

@@ -1,0 +1,172 @@
+/* ─── Main layout ────────────────────────────────────────────────────────────── */
+#layout {
+  position: fixed;
+  top: var(--sb-h);
+  left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: row;
+}
+
+/* ─── Main area (map + detail sibling) ───────────────────────────────────────── */
+#main-area {
+  flex: 1;
+  display: flex; flex-direction: row;
+  overflow: hidden;
+  position: relative;
+  min-width: 0;
+}
+
+/* ─── Sidebar ────────────────────────────────────────────────────────────────── */
+#sidebar {
+  width: var(--sidebar-w); flex-shrink: 0;
+  background: var(--bg1);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow-y: auto; overflow-x: hidden;
+  box-shadow: inset 0 1px 0 rgba(79,143,248,.05);
+}
+
+/* ── Sidebar zones ── */
+.sidebar-zone { flex-shrink: 0; }
+.sidebar-zone-ctx { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+.sidebar-zone-label {
+  font-family: var(--mono); font-size: 8px; font-weight: 700;
+  letter-spacing: .18em; color: var(--text-muted);
+  padding: 7px 13px 4px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+  background: rgba(7,14,32,.6);
+  position: sticky; top: 0; z-index: 1;
+}
+
+/* ─── Sidebar mobile toggle ──────────────────────────────────────────────────── */
+.sidebar-toggle {
+  display: none; width: 100%; padding: 8px 12px;
+  font-size: var(--fs-md); background: var(--bg2);
+  border: none; border-bottom: 1px solid var(--border);
+  color: var(--blue); cursor: pointer; font-family: var(--mono);
+  letter-spacing: .04em; text-align: left;
+  transition: background var(--t-fast);
+}
+.sidebar-toggle:hover { background: var(--bg3); }
+
+/* ─── Responsive — 900 px ────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  :root {
+    --sidebar-w: 250px;
+    --sb-h: 38px;
+  }
+  /* Status bar — hide verbose labels */
+  .sb-wx-label { display: none; }
+  .sb-sep:nth-child(n+5) { display: none; }  /* trim separators */
+  /* Panel section headers */
+  .panel-title { font-size: 9px; }
+  /* Map layer buttons — allow wrap */
+  .map-btn-group { flex-wrap: wrap; }
+  /* Sat detail panel — slightly narrower */
+  #sat-detail { width: 260px; }
+  /* GPSJAM panel — slightly narrower */
+  .gpsjam-panel { min-width: 210px; max-width: 280px; }
+  /* Launch modal — tighter layout */
+  .lm-grid { gap: 16px; }
+}
+
+/* ─── Responsive — 680 px (mobile) ──────────────────────────────────────────── */
+@media (max-width: 680px) {
+  /* Sidebar off-canvas */
+  #layout { grid-template-columns: 1fr; }
+  #sidebar {
+    position: fixed; left: 0; top: var(--sb-h); bottom: 0;
+    width: 280px; z-index: 700; transform: translateX(-100%);
+    transition: transform var(--t-slow);
+    box-shadow: none;
+  }
+  #sidebar.open {
+    transform: translateX(0);
+    box-shadow: 6px 0 32px rgba(0,0,0,.65);
+  }
+  .sidebar-toggle { display: flex; align-items: center; gap: 8px; }
+
+  /* Map takes full width */
+  #map-container { min-height: 50vh; }
+
+  /* Modals — full screen on mobile */
+  .modal { align-items: flex-end; }
+  .modal-box {
+    width: 100% !important; max-width: 100% !important;
+    border-radius: var(--r-xl) var(--r-xl) 0 0 !important;
+    max-height: 90vh; overflow-y: auto;
+    border-top-width: 2px;
+  }
+  /* Launch modal — single column */
+  .lm-grid { grid-template-columns: 1fr; gap: 14px; }
+  .lm-timeline-col { border-left: none; padding-left: 0; border-top: 1px solid var(--border); padding-top: 14px; }
+  .lm-timeline-wrap { max-height: 200px; }
+
+  /* Settings modal — stack observer fields */
+  .obs-field-group { grid-template-columns: 1fr 1fr; }
+
+  /* Sat detail — full width on mobile */
+  #sat-detail {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto;
+    width: 100% !important; height: auto; max-height: 72vh;
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    overflow-y: auto;
+  }
+
+  /* GPSJAM panel — constrained width on mobile */
+  .gpsjam-panel { min-width: unset; width: auto; max-width: calc(100vw - 24px); }
+
+  /* Map layer buttons — full wrap */
+  .map-controls { flex-wrap: wrap; }
+  .map-btn-group { flex: 1; justify-content: center; }
+
+  /* Status bar — minimal */
+  .sb-providers { display: none; }
+  .sb-wx-label  { display: none; }
+  .ticker { font-size: 9px; }
+
+  /* Conjunctions header meta — hide verbose */
+  .conj-meta-time { display: none; }
+}
+
+/* ─── 3D Orbital Drawer — slides up from bottom ──────────────────────────────── */
+.orbital-drawer {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  height: var(--drawer-h); z-index: 1200;
+  display: flex; flex-direction: column;
+  background: #000;
+  border-top: 1px solid var(--border2);
+  box-shadow: 0 -12px 48px rgba(0,0,0,.75);
+  transform: translateY(100%);
+  transition: transform var(--t-slow);
+}
+.orbital-drawer.open { transform: translateY(0); }
+/* Drag handle */
+.orbital-drawer-handle {
+  flex-shrink: 0; height: 4px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 6px 0;
+  background: rgba(2,9,18,.98); cursor: ns-resize;
+}
+.orbital-drawer-handle::before {
+  content: ''; display: block;
+  width: 36px; height: 3px;
+  background: var(--border2); border-radius: 2px;
+}
+.orbital-modal-bar {
+  flex-shrink: 0; height: 38px;
+  background: rgba(2,9,18,.98); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 16px; gap: 12px;
+}
+.orbital-modal-title { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--blue); letter-spacing: .1em; }
+.orbital-modal-actions { display: flex; gap: 8px; }
+.orbital-modal-btn {
+  font-family: var(--mono); font-size: var(--fs-sm); padding: 4px 11px;
+  background: var(--blue-dim); border: 1px solid var(--border2);
+  border-radius: var(--r-sm); color: var(--text); cursor: pointer;
+  text-decoration: none; transition: all var(--t-fast);
+}
+.orbital-modal-btn:hover { background: var(--blue-mid); color: var(--text-bright); }
+#orbital-iframe { flex: 1; border: none; width: 100%; display: block; min-height: 0; }

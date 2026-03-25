@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orbital Mechanics Explorer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// satellite.js v4 — SGP4/SDP4 propagator (loaded async from CDN)
+(function(){
+  var s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/satellite.js@4.1.4/dist/satellite.min.js';
+  s.onload=function(){ window._sgp4Ready=true; console.log('[ORBITAL] satellite.js loaded — SGP4 active'); };
+  s.onerror=function(){ console.warn('[ORBITAL] satellite.js unavailable — Keplerian fallback'); };
+  document.head.appendChild(s);
+})();
+</script>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<!-- Loading overlay — hidden once orbit is ready from URL params -->
+<div id="orbital-loading">
+  <div class="orb-load-ring"></div>
+  <div class="orb-load-text">
+    <div class="orb-load-title">Orbital Mechanics Explorer</div>
+    <div id="orb-load-sub">Initialisation…</div>
+  </div>
+</div>
+
+<!-- UTC Clock bar -->
+<div id="utc-bar">
+  <span class="utc-lbl">UTC</span><span class="utc-val" id="utc-display">—</span>
+  <span class="utc-lbl">JD</span><span class="utc-val" id="jd-display">—</span>
+  <span id="sgp4-mode-badge" class="kepler">KEPLER</span>
+</div>
+
+<div class="stars"></div>
+<div id="canvas-container"></div>
+
+<!-- Top bar -->
+<div class="top-bar">
+  <div class="logo">
+    <div class="logo-icon"></div>
+    Orbital Mechanics Explorer
+  </div>
+</div>
+
+
+<!-- Side panel -->
+<div class="side-panel" id="sidePanel">
+  <div class="panel-header">
+    <h2>Orbital Elements</h2>
+    <button class="panel-close" onclick="togglePanel()">✕</button>
+  </div>
+  <div class="panel-scroll">
+
+    <!-- Preset orbit selector -->
+    <div id="panel-presets">
+      <button class="orbit-btn active" data-orbit="LEO">LEO</button>
+      <button class="orbit-btn" data-orbit="MEO">MEO</button>
+      <button class="orbit-btn" data-orbit="GNSS">GNSS</button>
+      <button class="orbit-btn" data-orbit="GEO">GEO</button>
+      <button class="orbit-btn" data-orbit="HEO">HEO</button>
+      <button class="orbit-btn" data-orbit="SSO">SSO</button>
+      <button class="orbit-btn" data-orbit="CUSTOM">Custom</button>
+    </div>
+
+    <!-- Orbit / Satellite info card -->
+    <div id="panel-orbit-card">
+      <div id="poc-name">LEO — 500 km</div>
+      <div id="poc-meta">Aucun TLE chargé</div>
+      <div class="poc-grid" id="poc-grid">
+        <div class="poc-kv"><span class="poc-k">Période T</span><span class="poc-v" id="poc-T">—</span></div>
+        <div class="poc-kv"><span class="poc-k">Inclinaison i</span><span class="poc-v" id="poc-i">—</span></div>
+        <div class="poc-kv"><span class="poc-k">Alt. périgée</span><span class="poc-v" id="poc-hp">—</span></div>
+        <div class="poc-kv"><span class="poc-k">Alt. apogée</span><span class="poc-v" id="poc-ha">—</span></div>
+        <div class="poc-kv"><span class="poc-k">Excentricité e</span><span class="poc-v" id="poc-e">—</span></div>
+        <div class="poc-kv"><span class="poc-k">RAAN Ω</span><span class="poc-v" id="poc-raan">—</span></div>
+      </div>
+      <button id="poc-btn" onclick="openTLEInfo()" disabled>📋 Tous les détails</button>
+    </div>
+
+    <!-- Collapsible: 6 Orbital Elements -->
+    <div class="panel-section" id="ps-elements">
+      <div class="panel-section-header" onclick="toggleSection('elements')">
+        ✏ Modifier les éléments orbitaux <span class="section-caret" id="caret-elements">▸</span>
+      </div>
+      <div class="panel-section-body collapsed" id="section-elements">
+
+    <div class="element-group" data-elem="a" id="group-a">
+      <div class="element-label">
+        <span class="element-name">Semi-Major Axis</span>
+        <span class="element-symbol">a</span>
+      </div>
+      <div class="element-value" title="Click to type a value" onclick="startEditElem('a',this)"><span id="val-a">6878</span><span class="unit">km</span></div>
+      <div class="element-value elem-alt" title="Click to set altitude" onclick="startEditElem('h',this)"><span id="val-h">500</span><span class="unit">km alt</span></div>
+      <div class="element-desc">The semi-major axis defines the size of the orbit. It is half the longest diameter of the elliptical orbit. For circular orbits, it equals the radius. It directly determines the orbital period via Kepler's third law: T² ∝ a³.</div>
+      <div class="slider-row">
+        <span class="slider-min">6578</span>
+        <input type="range" id="slider-a" min="6578" max="48164" value="6878" step="10">
+        <span class="slider-max">48164</span>
+      </div>
+    </div>
+
+    <div class="element-group" data-elem="e" id="group-e">
+      <div class="element-label">
+        <span class="element-name">Eccentricity</span>
+        <span class="element-symbol">e</span>
+      </div>
+      <div class="element-value" title="Click to type a value" onclick="startEditElem('e',this)"><span id="val-e">0.000</span></div>
+      <div class="element-desc">Eccentricity describes the shape of the orbit. e = 0 is a perfect circle; 0 &lt; e &lt; 1 is an ellipse. Higher eccentricity means the orbit is more elongated. The satellite moves faster at perigee (closest point) and slower at apogee (farthest point).</div>
+      <div class="slider-row">
+        <span class="slider-min">0</span>
+        <input type="range" id="slider-e" min="0" max="0.85" value="0" step="0.001">
+        <span class="slider-max">0.85</span>
+      </div>
+    </div>
+
+    <div class="element-group" data-elem="i" id="group-i">
+      <div class="element-label">
+        <span class="element-name">Inclination</span>
+        <span class="element-symbol">i</span>
+      </div>
+      <div class="element-value" title="Click to type a value" onclick="startEditElem('i',this)"><span id="val-i">51.6</span><span class="unit">°</span></div>
+      <div class="element-desc">Inclination is the angle between the orbital plane and Earth's equatorial plane. i = 0° is equatorial; i = 90° is polar. Inclination determines the range of latitudes the satellite passes over. Sun-synchronous orbits use ~98° inclination.</div>
+      <div class="slider-row">
+        <span class="slider-min">0°</span>
+        <input type="range" id="slider-i" min="0" max="180" value="51.6" step="0.1">
+        <span class="slider-max">180°</span>
+      </div>
+    </div>
+
+    <div class="element-group" data-elem="omega_big" id="group-omega_big">
+      <div class="element-label">
+        <span class="element-name">RAAN (Ω)</span>
+        <span class="element-symbol">Ω</span>
+      </div>
+      <div class="element-value" title="Click to type a value" onclick="startEditElem('omega_big',this)"><span id="val-omega_big">0.0</span><span class="unit">°</span></div>
+      <div class="element-desc">Right Ascension of the Ascending Node — the angle from the vernal equinox direction to where the orbit crosses the equatorial plane going northward. It defines the orientation of the orbital plane's intersection with the equator. Ω rotates the entire orbital plane around Earth's polar axis.</div>
+      <div class="slider-row">
+        <span class="slider-min">0°</span>
+        <input type="range" id="slider-omega_big" min="0" max="360" value="0" step="0.5">
+        <span class="slider-max">360°</span>
+      </div>
+    </div>
+
+    <div class="element-group" data-elem="omega" id="group-omega">
+      <div class="element-label">
+        <span class="element-name">Arg. of Perigee</span>
+        <span class="element-symbol">ω</span>
+      </div>
+      <div class="element-value" title="Click to type a value" onclick="startEditElem('omega',this)"><span id="val-omega">0.0</span><span class="unit">°</span></div>
+      <div class="element-desc">Argument of perigee is the angle within the orbital plane from the ascending node to the perigee (closest point to Earth). It defines the orientation of the ellipse within the orbital plane and determines where the satellite is closest to Earth relative to the equator crossing.</div>
+      <div class="slider-row">
+        <span class="slider-min">0°</span>
+        <input type="range" id="slider-omega" min="0" max="360" value="0" step="0.5">
+        <span class="slider-max">360°</span>
+      </div>
+    </div>
+
+    <div class="element-group" data-elem="M0" id="group-M0">
+      <div class="element-label">
+        <span class="element-name">Mean Anomaly</span>
+        <span class="element-symbol">M₀</span>
+      </div>
+      <div class="element-value" title="Click to type a value" onclick="startEditElem('M0',this)"><span id="val-M0">0.0</span><span class="unit">°</span></div>
+      <div class="element-desc">Mean anomaly defines the satellite's position along the orbit at a reference time. M₀ = 0° is at perigee. It increases uniformly with time, unlike the true anomaly which varies with orbital speed. Think of it as a "clock" tracking where the satellite is in its orbit.</div>
+      <div class="slider-row">
+        <span class="slider-min">0°</span>
+        <input type="range" id="slider-M0" min="0" max="360" value="0" step="0.5">
+        <span class="slider-max">360°</span>
+      </div>
+    </div>
+
+      </div><!-- end section-elements -->
+    </div><!-- end ps-elements -->
+
+    <!-- Derived Values Panel -->
+    <div class="panel-section" id="ps-derived">
+      <div class="panel-section-header" onclick="toggleSection('derived')">
+        Derived Values <span class="section-caret" id="caret-derived">▾</span>
+      </div>
+      <div class="panel-section-body" id="section-derived">
+        <div class="derived-row">
+          <span class="derived-label">Orbit Regime</span>
+          <span class="derived-value"><span id="dv-regime" onclick="switchFormulaCategory('orbits');openFormulasModal()" title="Click for orbit types reference">—</span></span>
+        </div>
+        <div class="derived-row">
+          <span class="derived-label">Orbital Period (T)</span>
+          <span class="derived-value"><span id="dv-T">—</span></span>
+        </div>
+        <div class="derived-row">
+          <span class="derived-label">Perigee Altitude (h_p)</span>
+          <span class="derived-value"><span id="dv-hp">—</span> km</span>
+        </div>
+        <div class="derived-row">
+          <span class="derived-label">Apogee Altitude (h_a)</span>
+          <span class="derived-value"><span id="dv-ha">—</span> km</span>
+        </div>
+        <div class="derived-row">
+          <span class="derived-label">Perigee Speed (v_p)</span>
+          <span class="derived-value"><span id="dv-vp">—</span> km/s</span>
+        </div>
+        <div class="derived-row">
+          <span class="derived-label">Apogee Speed (v_a)</span>
+          <span class="derived-value"><span id="dv-va">—</span> km/s</span>
+        </div>
+        <div class="derived-row">
+          <span class="derived-label">Specific Energy (ε)</span>
+          <span class="derived-value"><span id="dv-energy">—</span> km²/s²</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Formulas Panel -->
+    <div class="panel-section" id="ps-formulas">
+      <div class="panel-section-header" onclick="toggleSection('formulas')">
+        Live Formulas <span class="section-caret" id="caret-formulas">▾</span>
+      </div>
+      <div class="panel-section-body" id="section-formulas">
+        <div class="formula-block" id="fml-kepler">
+          <div class="formula-name">Kepler's 3rd Law</div>
+          <div class="formula-expr">T = 2π √(a³/μ)</div>
+          <div class="formula-result" id="fml-kepler-val">—</div>
+        </div>
+        <div class="formula-block" id="fml-visviva">
+          <div class="formula-name">Vis-Viva (at perigee)</div>
+          <div class="formula-expr">v = √(μ(2/r − 1/a))</div>
+          <div class="formula-result" id="fml-visviva-val">—</div>
+        </div>
+        <div class="formula-block" id="fml-energy">
+          <div class="formula-name">Specific Orbital Energy</div>
+          <div class="formula-expr">ε = −μ / (2a)</div>
+          <div class="formula-result" id="fml-energy-val">—</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<button class="panel-toggle" onclick="togglePanel()">☰</button>
+
+<!-- Compare Panel (Orbit B) — floating left panel -->
+<div id="compare-panel">
+  <div class="compare-header">
+    <span>⬡ Orbit B</span>
+    <button class="compare-close-btn" onclick="toggleCompare()" title="Close">✕</button>
+  </div>
+
+  <div class="compare-presets">
+    <button class="compare-preset-btn" data-preset2="LEO">LEO</button>
+    <button class="compare-preset-btn" data-preset2="MEO">MEO</button>
+    <button class="compare-preset-btn" data-preset2="GEO">GEO</button>
+    <button class="compare-preset-btn" data-preset2="SSO">SSO</button>
+    <button class="compare-preset-btn" data-preset2="HEO">HEO</button>
+  </div>
+
+  <div class="compare-row">
+    <label>a (km)</label>
+    <input type="range" id="slider2-a" min="6578" max="42164" value="6878" step="10">
+    <span class="cval" id="val2-a">6878</span>
+  </div>
+  <div class="compare-row">
+    <label>e</label>
+    <input type="range" id="slider2-e" min="0" max="0.9" value="0" step="0.001">
+    <span class="cval" id="val2-e">0.000</span>
+  </div>
+  <div class="compare-row">
+    <label>i (°)</label>
+    <input type="range" id="slider2-i" min="0" max="180" value="28.5" step="0.5">
+    <span class="cval" id="val2-i">28.5</span>
+  </div>
+  <div class="compare-row">
+    <label>Ω (°)</label>
+    <input type="range" id="slider2-omega_big" min="0" max="360" value="90" step="0.5">
+    <span class="cval" id="val2-omega_big">90.0</span>
+  </div>
+  <div class="compare-row">
+    <label>ω (°)</label>
+    <input type="range" id="slider2-omega" min="0" max="360" value="0" step="0.5">
+    <span class="cval" id="val2-omega">0.0</span>
+  </div>
+  <div class="compare-row">
+    <label>M₀ (°)</label>
+    <input type="range" id="slider2-M0" min="0" max="360" value="0" step="0.5">
+    <span class="cval" id="val2-M0">0.0</span>
+  </div>
+
+  <div class="compare-divider"></div>
+
+  <div style="font-size:10px;color:var(--text-dim);margin-bottom:6px;font-family:'Chakra Petch',sans-serif;letter-spacing:0.5px;">DERIVED</div>
+  <div class="compare-row" style="margin-bottom:5px;">
+    <label>Period</label>
+    <span class="cval" id="dv2-T">—</span>
+  </div>
+  <div class="compare-row" style="margin-bottom:5px;">
+    <label>h_p</label>
+    <span class="cval" id="dv2-hp">—</span>
+  </div>
+  <div class="compare-row" style="margin-bottom:5px;">
+    <label>h_a</label>
+    <span class="cval" id="dv2-ha">—</span>
+  </div>
+  <div class="compare-row" style="margin-bottom:5px;">
+    <label>v_p</label>
+    <span class="cval" id="dv2-vp">—</span>
+  </div>
+  <div class="compare-row" style="margin-bottom:0;">
+    <label>v_a</label>
+    <span class="cval" id="dv2-va">—</span>
+  </div>
+</div>
+
+<!-- Bottom controls -->
+<div class="anim-toggle">
+  <button class="anim-btn active" id="btn-animate" onclick="toggleAnimate()">▶ Animate</button>
+  <div id="speed-control-group">
+    <span class="speed-ctrl-label">Vitesse</span>
+    <button class="anim-btn speed-preset-btn active" data-mult="1"     onclick="setSpeedPreset(1)">×1 réel</button>
+    <button class="anim-btn speed-preset-btn"        data-mult="0"     onclick="setSpeedAuto()">Auto</button>
+    <button class="anim-btn speed-preset-btn"        data-mult="100"   onclick="setSpeedPreset(100)">×100</button>
+    <button class="anim-btn speed-preset-btn"        data-mult="1000"  onclick="setSpeedPreset(1000)">×1k</button>
+    <button class="anim-btn speed-preset-btn"        data-mult="10000" onclick="setSpeedPreset(10000)">×10k</button>
+    <input type="range" id="speed-slider" class="speed-slider"
+           min="0" max="5" step="0.05" value="0"
+           oninput="setSpeedFromSlider(this.value)">
+    <span id="speed-mult-disp" class="speed-val">×1</span>
+    <span class="speed-sep">│</span>
+    <span id="speed-realv-disp" class="speed-realv">— km/s</span>
+  </div>
+  <span class="btn-sep"></span>
+  <button class="anim-btn" id="btn-axes" onclick="toggleAxes()">Axes</button>
+  <button class="anim-btn" id="btn-equator" onclick="toggleEquator()">Equator</button>
+  <button class="anim-btn" id="btn-labels" onclick="toggleLabels()">Labels</button>
+  <span class="btn-sep"></span>
+  <button class="anim-btn" id="btn-real-earth" onclick="toggleRealisticEarth()" aria-label="Realistic Earth texture">🌍 Real Earth</button>
+  <button class="anim-btn" id="btn-sun" onclick="toggleSun()" aria-label="Toggle Sun">☀ Sun</button>
+  <button class="anim-btn" id="btn-sun-scale" onclick="toggleSunScale()" aria-label="Sun at scale">☀ Scale</button>
+  <button class="anim-btn" id="btn-helio" onclick="toggleHelioView()" aria-label="Heliocentric view">Helio</button>
+  <button class="anim-btn" id="btn-sso" onclick="toggleSSOSim()" aria-label="Toggle SSO simulation">SSO Sim</button>
+  <span class="btn-sep"></span>
+  <button class="anim-btn" id="btn-constellation" onclick="toggleConstellationPanel()" aria-label="Multi-satellite constellation">🌐 Constellation</button>
+  <button class="anim-btn" id="btn-compare" onclick="toggleCompare()" aria-label="Compare two orbits">⬡ Compare</button>
+  <button class="anim-btn" id="btn-groundtrack" onclick="openGroundTrack()" aria-label="Ground track">🌐 Track</button>
+  <button class="anim-btn" id="btn-dist-rings" onclick="toggleDistRings()" aria-label="Distance reference rings">◉ Scale</button>
+  <div id="dist-ring-ctrl" style="display:none; align-items:center; gap:5px;">
+    <button id="drs-rings" class="anim-btn active" onclick="setDistRingStyle('rings')">◉ Rings</button>
+    <button id="drs-axes"  class="anim-btn"        onclick="setDistRingStyle('axes')">✛ Axes</button>
+    <span style="color:#8899bb; font-size:11px; margin-left:3px;">every</span>
+    <select id="dist-ring-select" onchange="setDistRingInterval(this.value)">
+      <option value="200">200 km</option>
+      <option value="500">500 km</option>
+      <option value="1000">1 000 km</option>
+      <option value="2000" selected>2 000 km</option>
+      <option value="5000">5 000 km</option>
+      <option value="10000">10 000 km</option>
+      <option value="20000">20 000 km</option>
+    </select>
+  </div>
+  <span class="btn-sep"></span>
+  <button class="anim-btn" id="btn-edu" onclick="toggleEduBar()" aria-label="Education tools">🎓 Éducation</button>
+  <span class="btn-sep"></span>
+  <button class="anim-btn" id="btn-share" onclick="shareOrbit()" aria-label="Share orbit URL" title="Copy shareable URL (Ctrl+Z = Undo, Ctrl+Y = Redo)">🔗 Share</button>
+  <button class="anim-btn" id="btn-export" onclick="exportImage()" aria-label="Export image">⬇ Export</button>
+  <button class="anim-btn" id="btn-invert-drag" onclick="toggleInvertDrag()" aria-label="Invert drag direction" title="Invert mouse drag direction">↕ Drag</button>
+  <span class="btn-sep"></span>
+  <button class="anim-btn" id="btn-worldmap" onclick="openWorldMap()" aria-label="Live World Map" title="Carte monde live — tracks satellites + jamming GPS">🗺 World Map</button>
+  <button class="anim-btn" id="btn-creds" onclick="openCredentials()" aria-label="API Credentials" title="Gérer les credentials API (Space-Track, MapTiler…)">🔑 API Keys</button>
+</div>
+
+<!-- Education bar -->
+<div id="edu-bar">
+  <span id="edu-bar-label">🎓 Education</span>
+  <button class="anim-btn" id="edu-hohmann"    onclick="openHohmannModal()"    aria-label="Hohmann transfer">⚡ Hohmann</button>
+  <button class="anim-btn" id="edu-bielliptic" onclick="openBiEllipticModal()" aria-label="Bi-elliptic transfer">↗ Bi-Elliptic</button>
+  <button class="anim-btn" id="edu-planechange" onclick="openPlaneChangeModal()" aria-label="Orbital plane change">✂ Plane ∠</button>
+  <button class="anim-btn" id="edu-diagram"    onclick="openOrbitDiagram()"    aria-label="2D orbit diagram">📐 Diagram</button>
+  <button class="anim-btn" id="edu-kepler3d"   onclick="openKepler3D()"        aria-label="3D Keplerian elements">🪐 3D Kepler</button>
+  <button class="anim-btn" id="edu-formulas"   onclick="openFormulasModal()"   aria-label="Useful formulas">∑ Formulas &amp; Tables</button>
+  <span class="btn-sep"></span>
+  <button class="anim-btn" id="edu-tutorial"  onclick="openTutorial()"        aria-label="Guided tutorials">📚 Tutoriels</button>
+</div>
+
+<!-- SSO status bar -->
+<div id="sso-status">
+  Sim: <span id="sso-days">0.0</span> days &nbsp;|&nbsp;
+  RAAN drift: <span id="sso-raan-val">0.00</span>° &nbsp;|&nbsp;
+  Sun: <span id="sso-sun-angle">0.0</span>°
+</div>
+
+<!-- Eclipse badge -->
+<div class="eclipse-badge" id="eclipse-badge">🌑 Eclipse</div>
+
+<!-- Viz labels (projected from 3D) -->
+<div class="viz-label" id="label-perigee">Perigee</div>
+<div class="viz-label" id="label-apogee">Apogee</div>
+<div class="viz-label" id="label-ascending">Ascending Node</div>
+<div class="viz-label" id="label-earth">Earth</div>
+<div class="viz-label" id="label-sun">Sun</div>
+<div class="viz-label" id="label-sat2" style="color:#ff6b3c;">Orbit B</div>
+
+<!-- Tutorial modal -->
+<div id="tutorial-modal">
+  <div id="tutorial-box">
+    <div id="tut-menu-screen">
+      <div class="tut-title">📚 Tutorials</div>
+      <div id="tut-menu-list"></div>
+      <div style="margin-top:12px;text-align:right">
+        <button class="tut-btn tut-btn-exit" onclick="closeTutorial()">Close</button>
+      </div>
+    </div>
+    <div id="tut-step-screen" style="display:none">
+      <div class="tut-title" id="tut-step-title"></div>
+      <div class="tut-step-num" id="tut-step-num"></div>
+      <div class="tut-step-text" id="tut-step-text"></div>
+      <div class="tut-nav">
+        <button class="tut-btn tut-btn-exit" onclick="exitTutorial()">✕ Exit</button>
+        <div class="tut-progress" id="tut-dots"></div>
+        <div style="display:flex;gap:8px">
+          <button class="tut-btn tut-btn-prev" id="tut-prev-btn" onclick="tutPrev()">← Prev</button>
+          <button class="tut-btn tut-btn-next" id="tut-next-btn" onclick="tutNext()">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hohmann Transfer modal -->
+<div id="hohmann-modal">
+  <div id="hohmann-box">
+    <h3>⚡ Hohmann Transfer</h3>
+    <div class="hm-orbit-section">
+      <div class="hm-orbit-title">Departure orbit</div>
+      <div class="hm-dual-inputs">
+        <div class="hm-field">
+          <span class="hm-field-lbl">r₁ radius</span>
+          <input type="number" id="hm-r1-input" class="hm-r-input" min="6378" max="48164" step="10">
+          <span class="hm-unit">km</span>
+        </div>
+        <div class="hm-field-sep">↔</div>
+        <div class="hm-field">
+          <span class="hm-field-lbl">h₁ altitude</span>
+          <input type="number" id="hm-h1-input" class="hm-r-input" min="0" max="41786" step="10">
+          <span class="hm-unit">km</span>
+        </div>
+      </div>
+    </div>
+    <div class="hm-orbit-section">
+      <div class="hm-orbit-title">Arrival orbit</div>
+      <div class="hm-dual-inputs">
+        <div class="hm-field">
+          <span class="hm-field-lbl">r₂ radius</span>
+          <input type="number" id="hm-r2-input" class="hm-r-input" min="6378" max="48164" step="10">
+          <span class="hm-unit">km</span>
+        </div>
+        <div class="hm-field-sep">↔</div>
+        <div class="hm-field">
+          <span class="hm-field-lbl">h₂ altitude</span>
+          <input type="number" id="hm-h2-input" class="hm-r-input" min="0" max="41786" step="10">
+          <span class="hm-unit">km</span>
+        </div>
+      </div>
+      <div class="hm-slider-row">
+        <input type="range" id="hm-slider" min="200" max="41786" value="35786" step="10">
+        <span class="hval" id="hm-target">35786 km</span>
+      </div>
+    </div>
+    <div class="hohmann-warn" id="hm-warn"></div>
+    <div class="hohmann-dv">
+      Transfer semi-major axis a_t: <span id="hm-at">—</span><br>
+      ΔV₁ (perigee burn):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span id="hm-dv1">—</span><br>
+      ΔV₂ (apogee burn):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span id="hm-dv2">—</span><br>
+      ΔV total:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span id="hm-dvtot">—</span>
+    </div>
+    <div class="hohmann-btns">
+      <button class="hohmann-btn hohmann-btn-clear" id="hm-clear-btn" onclick="clearHohmann()" style="display:none">Clear</button>
+      <button class="hohmann-btn hohmann-btn-cancel" onclick="closeHohmannModal()">Cancel</button>
+      <button class="hohmann-btn hohmann-btn-show" onclick="applyHohmannTransfer()">Show Transfer</button>
+      <button class="hohmann-btn hohmann-btn-show" onclick="startHohmannAnim()" style="background:#1c2a10;border-color:#00ff88;color:#00ff88;">▶ Animate</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hohmann Animation HUD -->
+<div id="hohmann-anim-hud">
+  <div class="hann-header">
+    <span class="hann-title">🚀 Hohmann Transfer — Animation</span>
+    <button class="hann-exit" onclick="exitHohmannAnim()" title="Exit animation">✕</button>
+  </div>
+  <div class="hann-phases">
+    <div class="hann-ph" id="hann-ph-0" onclick="hohmannGoToPhase(0)">① Initial orbit</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="hann-ph" id="hann-ph-1" onclick="hohmannGoToPhase(1)">② Burn 1</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="hann-ph" id="hann-ph-2" onclick="hohmannGoToPhase(2)">③ Transfer</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="hann-ph" id="hann-ph-3" onclick="hohmannGoToPhase(3)">④ Burn 2</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="hann-ph" id="hann-ph-4" onclick="hohmannGoToPhase(4)">⑤ Final orbit</div>
+  </div>
+  <div class="hann-dv-row">
+    <span>r₁ = <b id="hann-r1-val">—</b></span>
+    <span>r₂ = <b id="hann-r2-val">—</b></span>
+  </div>
+  <div class="hann-dv-row">
+    <span>ΔV₁ = <b id="hann-dv1-val">—</b></span>
+    <span>ΔV₂ = <b id="hann-dv2-val">—</b></span>
+    <span>ΔV_total = <b id="hann-dvtot-val">—</b></span>
+  </div>
+  <div class="hann-status" id="hann-status-text"></div>
+  <div class="hann-vel-row" id="hann-vel-row">
+    <div class="hann-vel-item"><div class="hann-vel-swatch" style="background:#00ff88"></div><span style="color:#8899bb">v =</span> <span class="hann-vel-val" id="hann-v-cur">— km/s</span></div>
+  </div>
+  <div class="hann-speed-row">
+    <span style="color:#8899bb;font-size:10px;">Vitesse :</span>
+    <button class="hann-spd active" id="hann-spd-1"  onclick="setAnimSpeed(1)">×1</button>
+    <button class="hann-spd"        id="hann-spd-2"  onclick="setAnimSpeed(2)">×2</button>
+    <button class="hann-spd"        id="hann-spd-5"  onclick="setAnimSpeed(5)">×5</button>
+    <button class="hann-spd"        id="hann-spd-10" onclick="setAnimSpeed(10)">×10</button>
+  </div>
+  <div class="hann-ctrl">
+    <button class="hann-btn" id="hann-prev-btn" onclick="hohmannPrevPhase()">◀ Prev</button>
+    <button class="hann-btn primary" id="hann-play-btn" onclick="hohmannPlayPause()">⏸ Pause</button>
+    <button class="hann-btn" id="hann-next-btn" onclick="hohmannNextPhase()">Next ▶</button>
+  </div>
+</div>
+
+<!-- Bi-elliptic Transfer modal -->
+<div id="be-modal">
+  <div id="be-box">
+    <h3>🌙 Bi-Elliptic Transfer</h3>
+    <div class="hm-orbit-section">
+      <div class="hm-orbit-title">① Departure orbit</div>
+      <div class="hm-dual-inputs">
+        <div class="hm-field">
+          <span class="hm-field-lbl">r₁ radius</span>
+          <input type="number" id="be-r1-input" class="hm-r-input" min="6378" max="500000" step="10">
+          <span class="hm-unit">km</span>
+        </div>
+        <div class="hm-field-sep">↔</div>
+        <div class="hm-field">
+          <span class="hm-field-lbl">h₁ altitude</span>
+          <input type="number" id="be-h1-input" class="hm-r-input" min="0" max="493622" step="10">
+          <span class="hm-unit">km</span>
+        </div>
+      </div>
+    </div>
+    <div class="hm-orbit-section">
+      <div class="hm-orbit-title">② Intermediate apogee r₂</div>
+      <div class="hm-dual-inputs">
+        <div class="hm-field">
+          <span class="hm-field-lbl">r₂ radius</span>
+          <input type="number" id="be-r2-input" class="hm-r-input" min="6378" max="1000000" step="100">
+          <span class="hm-unit">km</span>
+        </div>
+        <div class="hm-field-sep">↔</div>
+        <div class="hm-field">
+          <span class="hm-field-lbl">h₂ altitude</span>
+          <input type="number" id="be-h2-input" class="hm-r-input" min="0" max="993622" step="100">
+          <span class="hm-unit">km</span>
+        </div>
+      </div>
+    </div>
+    <div class="hm-orbit-section">
+      <div class="hm-orbit-title">③ Arrival orbit</div>
+      <div class="hm-dual-inputs">
+        <div class="hm-field">
+          <span class="hm-field-lbl">r₃ radius</span>
+          <input type="number" id="be-r3-input" class="hm-r-input" min="6378" max="500000" step="10">
+          <span class="hm-unit">km</span>
+        </div>
+        <div class="hm-field-sep">↔</div>
+        <div class="hm-field">
+          <span class="hm-field-lbl">h₃ altitude</span>
+          <input type="number" id="be-h3-input" class="hm-r-input" min="0" max="493622" step="10">
+          <span class="hm-unit">km</span>
+        </div>
+      </div>
+    </div>
+    <div class="hohmann-warn" id="be-warn"></div>
+    <div class="be-dv">
+      Transfer ellipse 1:&nbsp; a₁ = <span id="be-a1">—</span>,&nbsp; e₁ = <span id="be-e1">—</span><br>
+      Transfer ellipse 2:&nbsp; a₂ = <span id="be-a2">—</span>,&nbsp; e₂ = <span id="be-e2">—</span><br>
+      ΔV₁ (prograde at r₁):&nbsp;&nbsp;<span id="be-dv1">—</span><br>
+      ΔV₂ (prograde at r₂):&nbsp;&nbsp;<span id="be-dv2">—</span><br>
+      ΔV₃ (retro at r₃):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span id="be-dv3">—</span><br>
+      ΔV total:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span id="be-dvtot">—</span>
+    </div>
+    <div class="be-compare" id="be-compare-box">
+      Hohmann ΔV_total: <span id="be-hm-dvtot">—</span><br>
+      <span id="be-efficiency-note"></span>
+    </div>
+    <div class="hohmann-btns">
+      <button class="hohmann-btn hohmann-btn-cancel" onclick="closeBiEllipticModal()">Cancel</button>
+      <button class="hohmann-btn hohmann-btn-show" onclick="startBiEllipticAnim()" style="background:#1c0e38;border-color:#c47eff;color:#c47eff;">▶ Animate</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bi-elliptic Animation HUD -->
+<div id="be-anim-hud">
+  <div class="be-hud-header">
+    <span class="be-hud-title">🌙 Bi-Elliptic Transfer — Animation</span>
+    <button class="hann-exit" onclick="exitBiEllipticAnim()" title="Exit animation">✕</button>
+  </div>
+  <div class="be-phases">
+    <div class="be-ph" id="be-ph-0" onclick="beGoToPhase(0)">① Initial orbit</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="be-ph" id="be-ph-1" onclick="beGoToPhase(1)">② Burn 1</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="be-ph" id="be-ph-2" onclick="beGoToPhase(2)">③ Ellipse 1</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="be-ph" id="be-ph-3" onclick="beGoToPhase(3)">④ Burn 2</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="be-ph" id="be-ph-4" onclick="beGoToPhase(4)">⑤ Ellipse 2</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="be-ph" id="be-ph-5" onclick="beGoToPhase(5)">⑥ Burn 3</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="be-ph" id="be-ph-6" onclick="beGoToPhase(6)">⑦ Final orbit</div>
+  </div>
+  <div class="hann-dv-row">
+    <span>r₁ = <b id="be-hud-r1">—</b></span>
+    <span>r₂ = <b id="be-hud-r2">—</b></span>
+    <span>r₃ = <b id="be-hud-r3">—</b></span>
+  </div>
+  <div class="hann-dv-row">
+    <span>ΔV₁ = <b id="be-hud-dv1">—</b></span>
+    <span>ΔV₂ = <b id="be-hud-dv2">—</b></span>
+    <span>ΔV₃ = <b id="be-hud-dv3">—</b></span>
+    <span>ΔV_tot = <b id="be-hud-dvtot">—</b></span>
+  </div>
+  <div class="hann-status" id="be-hud-status"></div>
+  <div class="hann-vel-row" id="be-vel-row">
+    <div class="hann-vel-item"><div class="hann-vel-swatch" style="background:#00ff88"></div><span style="color:#8899bb">v =</span> <span class="hann-vel-val" id="be-v-cur">— km/s</span></div>
+  </div>
+  <div class="hann-speed-row">
+    <span style="color:#8899bb;font-size:10px;">Vitesse :</span>
+    <button class="hann-spd active" id="be-spd-1"  onclick="setAnimSpeed(1)">×1</button>
+    <button class="hann-spd"        id="be-spd-2"  onclick="setAnimSpeed(2)">×2</button>
+    <button class="hann-spd"        id="be-spd-5"  onclick="setAnimSpeed(5)">×5</button>
+    <button class="hann-spd"        id="be-spd-10" onclick="setAnimSpeed(10)">×10</button>
+  </div>
+  <div class="hann-ctrl">
+    <button class="hann-btn" id="be-prev-btn" onclick="bePrevPhase()">◀ Prev</button>
+    <button class="hann-btn primary" id="be-play-btn" onclick="bePlayPause()" style="background:#1c0e38;border-color:#c47eff;color:#c47eff;">⏸ Pause</button>
+    <button class="hann-btn" id="be-next-btn" onclick="beNextPhase()">Next ▶</button>
+  </div>
+</div>
+
+<!-- Plane Change modal -->
+<div id="pc-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.72);align-items:center;justify-content:center;z-index:500;">
+  <div id="pc-box" style="background:#0c1424;border:1px solid rgba(60,130,255,0.3);border-radius:12px;width:360px;padding:22px;font-family:'IBM Plex Mono',monospace;">
+    <h3 style="margin:0 0 16px;font-size:14px;color:rgba(200,220,255,0.9);">🔄 Orbital Plane Change</h3>
+    <div class="hm-orbit-section">
+      <div class="hm-orbit-title">Current orbit  (v<sub>i</sub> = v<sub>f</sub> = v)</div>
+      <div style="font-size:11px;color:rgba(120,160,210,0.7);margin:4px 0 8px;">
+        i = <span id="pc-i-cur">—</span>  |  Ω = <span id="pc-raan-cur">—</span>  |  v_node = <span id="pc-v-cur">—</span> km/s
+      </div>
+    </div>
+    <div class="hm-orbit-section">
+      <div class="hm-orbit-title">Target inclination  θ = |i<sub>target</sub> − i<sub>current</sub>|</div>
+      <div class="hm-dual-inputs" style="align-items:center;gap:10px;">
+        <div class="hm-field">
+          <span class="hm-field-lbl">i target</span>
+          <input type="number" id="pc-i-target" class="hm-r-input" min="0" max="180" step="0.1" value="0">
+          <span class="hm-unit">°</span>
+        </div>
+        <div class="hm-field-sep">+</div>
+        <div class="hm-field">
+          <span class="hm-field-lbl">ΔΩ RAAN</span>
+          <input type="number" id="pc-draan" class="hm-r-input" min="0" max="180" step="0.1" value="0">
+          <span class="hm-unit">°</span>
+        </div>
+      </div>
+      <div class="hm-slider-row" style="margin-top:8px;">
+        <input type="range" id="pc-slider" min="0" max="180" value="0" step="0.5" oninput="pcSliderInput()">
+        <span class="hval" id="pc-slider-val">0°</span>
+      </div>
+    </div>
+    <div class="hohmann-dv" id="pc-results" style="margin:12px 0 0;">
+      Plane change angle  θ: <span id="pc-theta">—</span><br>
+      Speed at node  v: <span id="pc-vnode">—</span><br>
+      <b>ΔV = 2v·sin(θ/2): <span id="pc-dv" style="color:#00e5a0;">—</span></b>
+    </div>
+    <div class="hohmann-btns" style="margin-top:14px;">
+      <button class="hohmann-btn hohmann-btn-cancel" onclick="closePlaneChangeModal()">Cancel</button>
+      <button class="hohmann-btn hohmann-btn-show" id="pc-anim-btn" onclick="startPlaneChangeAnim()" style="background:#0e1f2a;border-color:#00ccff;color:#00ccff;">▶ Animate</button>
+    </div>
+  </div>
+</div>
+
+<!-- Plane Change Animation HUD -->
+<div id="pc-anim-hud" style="display:none;position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:400;background:rgba(8,12,28,0.96);border:1px solid rgba(0,200,255,0.25);border-radius:10px;padding:12px 18px;font-family:'IBM Plex Mono',monospace;min-width:460px;box-shadow:0 4px 24px rgba(0,0,0,0.5);">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+    <span style="font-size:12px;font-weight:700;color:rgba(180,220,255,0.9);letter-spacing:0.05em;">🔄 Plane Change — Animation</span>
+    <button onclick="exitPlaneChangeAnim()" style="background:none;border:none;color:rgba(180,200,255,0.4);cursor:pointer;font-size:14px;">✕</button>
+  </div>
+  <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;" id="pc-phases">
+    <div class="hann-ph" id="pc-ph-0" onclick="pcGoToPhase(0)">① Initial orbit</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="hann-ph" id="pc-ph-1" onclick="pcGoToPhase(1)">② Burn ΔV</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="hann-ph" id="pc-ph-2" onclick="pcGoToPhase(2)">③ Plane rotating</div>
+    <div class="hann-ph-arrow">→</div>
+    <div class="hann-ph" id="pc-ph-3" onclick="pcGoToPhase(3)">④ New orbit</div>
+  </div>
+  <div class="hann-dv-row">
+    <span>θ = <b id="pc-hud-theta">—</b></span>
+    <span>v_node = <b id="pc-hud-v">—</b></span>
+    <span>ΔV = <b id="pc-hud-dv" style="color:#00e5a0;">—</b></span>
+  </div>
+  <div class="hann-vel-row" id="pc-hud-arrows-legend" style="margin-top:4px;"></div>
+  <div class="hann-status" id="pc-hud-status"></div>
+  <div class="hann-ctrl">
+    <button class="hann-btn" id="pc-prev-btn" onclick="pcPrevPhase()">◀ Prev</button>
+    <button class="hann-btn primary" id="pc-play-btn" onclick="pcPlayPause()">⏸ Pause</button>
+    <button class="hann-btn" id="pc-next-btn" onclick="pcNextPhase()">Next ▶</button>
+  </div>
+</div>
+
+<!-- ═══ ORBIT DIAGRAM OVERLAY ═══ -->
+<div id="orbit-diag-overlay">
+  <div id="orbit-diag-canvas-wrap">
+    <canvas id="orbit-diag-canvas"></canvas>
+  </div>
+  <div id="orbit-diag-panel">
+    <div class="odp-title">
+      📐 Orbit Diagram
+      <button class="odp-close-btn" onclick="closeOrbitDiagram()">✕</button>
+    </div>
+
+    <!-- Animation -->
+    <div class="odp-section">
+      <div class="odp-sec-title">Animation</div>
+      <button class="odp-play-btn" id="od-anim-btn" onclick="odToggleAnim()">▶ Play satellite</button>
+      <div class="odp-row">
+        <span class="odp-lbl">Speed</span>
+        <input type="range" id="od-speed" class="odp-slider" min="1" max="500" value="50" oninput="document.getElementById('od-speed-val').textContent=this.value+'×'">
+        <span style="font-size:10px;color:rgba(150,175,220,0.7);min-width:38px;text-align:right;" id="od-speed-val">50×</span>
+      </div>
+    </div>
+
+    <!-- Parameters -->
+    <div class="odp-section">
+      <div class="odp-sec-title">Parameters — edit live</div>
+      <div class="odp-row">
+        <span class="odp-lbl" style="color:#3c8aff">a (km)</span>
+        <input type="range" id="od-a" class="odp-slider" min="6578" max="48164" value="6878" step="50" oninput="odParamChange()">
+        <input type="number" id="od-a-num" class="odp-numval" min="6578" max="48164" value="6878" step="50" onchange="odNumChange('a')" onkeydown="if(event.key==='Enter')odNumChange('a')">
+      </div>
+      <div class="odp-row">
+        <span class="odp-lbl" style="color:#ff6b3c">e</span>
+        <input type="range" id="od-e" class="odp-slider" min="0" max="0.97" value="0" step="0.001" oninput="odParamChange()">
+        <input type="number" id="od-e-num" class="odp-numval" min="0" max="0.97" value="0.000" step="0.001" onchange="odNumChange('e')" onkeydown="if(event.key==='Enter')odNumChange('e')">
+      </div>
+      <div class="odp-row" id="od-theta-row">
+        <span class="odp-lbl" style="color:#ffe45e">θ (°)</span>
+        <input type="range" id="od-theta" class="odp-slider" min="0" max="359.9" value="0" step="0.1" oninput="odThetaChange()">
+        <input type="number" id="od-theta-num" class="odp-numval" min="0" max="359.9" value="0.0" step="0.1" onchange="odNumChangeDeg()" onkeydown="if(event.key==='Enter')odNumChangeDeg()">
+      </div>
+    </div>
+
+    <!-- Derived values -->
+    <div class="odp-section">
+      <div class="odp-sec-title">Derived Values</div>
+      <div class="odp-readrow"><span class="odp-rkey">T (period)</span><span class="odp-rval" id="od-T">—</span></div>
+      <div class="odp-readrow"><span class="odp-rkey">b  semi-minor</span><span class="odp-rval" id="od-b">—</span></div>
+      <div class="odp-readrow"><span class="odp-rkey">c = ae</span><span class="odp-rval" id="od-c">—</span></div>
+      <div class="odp-readrow"><span class="odp-rkey">p = a(1−e²)</span><span class="odp-rval" id="od-p">—</span></div>
+      <div class="odp-readrow"><span class="odp-rkey">r  current</span><span class="odp-rval" id="od-r">—</span></div>
+      <div class="odp-readrow"><span class="odp-rkey">rₐ  apoapsis</span><span class="odp-rval" id="od-ra">—</span></div>
+      <div class="odp-readrow"><span class="odp-rkey">r_p  periapsis</span><span class="odp-rval" id="od-rp">—</span></div>
+      <div class="odp-readrow"><span class="odp-rkey">hₐ  alt apo</span><span class="odp-rval" id="od-ha">—</span></div>
+      <div class="odp-readrow"><span class="odp-rkey">h_p  alt peri</span><span class="odp-rval" id="od-hp">—</span></div>
+      <div class="odp-readrow"><span class="odp-rkey">v_p  at periapsis</span><span class="odp-rval" id="od-vp">—</span></div>
+      <div class="odp-readrow"><span class="odp-rkey">vₐ  at apoapsis</span><span class="odp-rval" id="od-va">—</span></div>
+      <div class="odp-readrow"><span class="odp-rkey">v  current</span><span class="odp-rval" id="od-vnow" style="color:#00ff88">—</span></div>
+    </div>
+
+    <!-- Legend -->
+    <div class="odp-section">
+      <div class="odp-sec-title">Legend</div>
+      <div class="odp-leg-row"><div class="odp-leg-line" style="background:#3c8aff"></div>a — Semi-major axis</div>
+      <div class="odp-leg-row"><div class="odp-leg-line" style="background:#00e5a0"></div>b — Semi-minor axis</div>
+      <div class="odp-leg-row"><div class="odp-leg-line" style="background:#ff8800"></div>c = ae — Focus offset</div>
+      <div class="odp-leg-row"><div class="odp-leg-line" style="background:#ff4466"></div>rₐ — Distance to apoapsis</div>
+      <div class="odp-leg-row"><div class="odp-leg-line" style="background:#c07fff"></div>r_p — Distance to periapsis</div>
+      <div class="odp-leg-row"><div class="odp-leg-line" style="background:rgba(255,255,255,0.4)"></div>r — Current distance</div>
+      <div class="odp-leg-row"><div class="odp-leg-line" style="background:#00ff88"></div>V — Velocity vector</div>
+      <div class="odp-leg-row"><div class="odp-leg-line" style="background:#ffe45e"></div>θ — True anomaly</div>
+    </div>
+
+    <!-- Formula -->
+    <div class="odp-section">
+      <div class="odp-sec-title">Vis-viva equation</div>
+      <div class="odp-formula-box">
+        V = √( 2μ/r − μ/a )<br>
+        <span style="font-size:10px;color:rgba(130,160,220,0.5);">μ = 398600.4418 km³/s²</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Distance Ring Labels -->
+<div id="dist-labels"></div>
+
+<!-- Useful Formulas Modal -->
+<div id="formulas-modal">
+  <div id="formulas-box">
+    <div class="fml-header">
+      <span class="fml-title">∑ Useful Formulas</span>
+      <button class="fml-close" onclick="closeFormulasModal()">✕</button>
+    </div>
+    <div class="fml-tabs" id="fml-tabs"></div>
+    <div class="fml-list" id="fml-list"></div>
+  </div>
+</div>
+
+<!-- SpaceBook Search Modal -->
+<!-- Active orbits legend (main 3D view) -->
+<div id="spb-orbits-badge">
+  <div id="spb-orbits-badge-header">
+    <span>🛰 <span id="spb-orbits-badge-count">0</span> orbits</span>
+    <button id="spb-orbits-badge-clear" onclick="_spbClearAllOrbits()" title="Remove all orbit lines">✕ clear</button>
+  </div>
+  <div id="spb-orbits-badge-list"></div>
+</div>
+
+<div id="spb-modal">
+  <div id="spb-box">
+    <div id="spb-header">
+      <h3>🛰 SpaceBook — Satellite Catalog</h3>
+      <button id="spb-folder-btn" onclick="_fsPickFolder()" title="Select your ORBITAL folder — enables automatic TLE.txt save/load">📁 Set Folder</button>
+      <button id="spb-fetch-btn" onclick="_spbFetch()">⬇ Fetch All TLEs</button>
+      <button id="spb-close" onclick="closeSpbModal()">✕</button>
+    </div>
+    <div id="spb-cache-bar">No data cached — click "Fetch All TLEs" to download the catalog</div>
+    <div id="spb-offline-warn">
+      ⚠ All proxies failed. Requires internet + live server (<code>http://127.0.0.1:5500</code>), not <code>file://</code>.
+    </div>
+    <div id="spb-search-bar">
+      <input id="spb-input" type="text" placeholder="Search by name, NORAD ID or international designator…" oninput="_spbFilter()" autocomplete="off" spellcheck="false">
+    </div>
+    <div id="spb-const-bar" id="spb-const-bar"></div>
+    <div id="spb-status">—</div>
+    <div id="spb-table-wrap">
+      <table id="spb-table">
+        <thead>
+          <tr>
+            <th class="spb-cb-cell"><input type="checkbox" id="spb-select-all" title="Select all visible" onchange="_spbToggleAll(this.checked)"></th>
+            <th></th>
+            <th>Name / Intl. Desig.</th>
+            <th>NORAD</th>
+            <th>Incl. (°)</th>
+            <th>Alt. (km)</th>
+            <th>Period (min)</th>
+            <th>Ecc.</th>
+            <th>Orbit</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="spb-tbody"></tbody>
+      </table>
+    </div>
+    <div id="spb-sel-bar">
+      <span id="spb-sel-count">0 selected</span>
+      <button class="spb-sel-btn" onclick="_spbShowOrbits()">🪐 Show Orbits</button>
+      <button class="spb-sel-btn" onclick="_spbLoadFirst()">⬆ Load into view</button>
+      <button class="spb-sel-btn danger" onclick="_spbClearSel()">✕ Clear selection</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== TLE FETCH MODAL ===== -->
+<div id="tlf-modal">
+  <div id="tlf-box">
+    <!-- Header -->
+    <div id="tlf-header">
+      <h3>🛰 Fetch TLE</h3>
+      <div id="tlf-source-tabs">
+        <button class="tlf-tab active" id="tlf-tab-ct"  onclick="_tlfSetSource('ct')">CelesTrak</button>
+        <button class="tlf-tab st"    id="tlf-tab-st"  onclick="_tlfSetSource('st')">Space-Track</button>
+        <button class="tlf-tab"       id="tlf-tab-spb" onclick="_tlfSetSource('spb')">SpaceBook</button>
+      </div>
+      <button id="tlf-folder-btn" onclick="_fsPickFolder().then(()=>_tlfScanCache())" title="Sélectionner le dossier ORBITAL pour la sauvegarde automatique">📁 Set Folder</button>
+      <button id="tlf-close" onclick="closeTLEFetchModal()">✕</button>
+    </div>
+    <!-- Body -->
+    <div id="tlf-body">
+      <!-- Left: categories + fetch + cache -->
+      <div id="tlf-left">
+        <div>
+          <div class="tlf-section-label">Catégorie</div>
+          <div id="tlf-cat-grid"></div>
+        </div>
+        <div id="tlf-limit-row">
+          <label>Limite</label>
+          <input type="number" id="tlf-limit" value="500" min="10" max="5000">
+        </div>
+        <button id="tlf-fetch-btn" onclick="_tlfFetch()">⬇ Télécharger</button>
+        <!-- Cached files -->
+        <div id="tlf-cache-section">
+          <div class="tlf-section-label" style="display:flex;align-items:center;gap:6px;">
+            Sauvegardés <button class="tlf-foot-btn" style="padding:1px 6px;font-size:10px;" onclick="_tlfScanCache()">↺</button>
+          </div>
+          <div id="tlf-cache-list"><span style="color:#334455;font-size:10px;">—</span></div>
+        </div>
+      </div>
+      <!-- Right: status + table + footer -->
+      <div id="tlf-right">
+        <div id="tlf-status">Sélectionnez une catégorie puis téléchargez</div>
+        <div id="tlf-table-wrap">
+          <table id="tlf-table">
+            <thead><tr>
+              <th><input type="checkbox" id="tlf-chk-all" onchange="_tlfToggleAll(this.checked)" title="Sélectionner tout"></th>
+              <th>Nom</th>
+              <th>NORAD</th>
+              <th>Inc °</th>
+              <th>Alt km</th>
+              <th>Orbit</th>
+            </tr></thead>
+            <tbody id="tlf-tbody"></tbody>
+          </table>
+        </div>
+        <div id="tlf-footer">
+          <button class="tlf-foot-btn" onclick="_tlfSelectAll()">Tout</button>
+          <button class="tlf-foot-btn" onclick="_tlfDeselectAll()">Aucun</button>
+          <span id="tlf-sel-count">0 sélectionné(s)</span>
+          <button class="tlf-foot-btn ok" onclick="_tlfSave()">💾 Sauvegarder</button>
+          <button class="tlf-foot-btn ok" onclick="_tlfLoadSelected()">▶ Charger dans 3D</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TLE Import modal -->
+<div id="tle-modal">
+  <div id="tle-box">
+    <h3>📡 TLE Import <button class="tle-guide-btn" onclick="openTLEGuide()">ⓘ Format Guide</button></h3>
+    <p>Paste a 2-line or 3-line TLE (Two-Line Element set). The orbital elements will be extracted from Line 2.</p>
+    <textarea id="tle-textarea" placeholder="ISS (ZARYA)&#10;1 25544U 98067A   24001.00000000  .00002182  00000-0  40215-4 0  9993&#10;2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.50377579432900" spellcheck="false"></textarea>
+    <div id="tle-error"></div>
+    <div id="tle-parsed"></div>
+    <div class="tle-btns">
+      <button class="tle-btn tle-btn-cancel" onclick="closeTLEModal()">Cancel</button>
+      <button class="tle-btn tle-btn-cancel" onclick="closeTLEModal(); openTLEHistory()" style="background:#1e2a4a;">📋 History</button>
+      <button class="tle-btn tle-btn-apply" id="tle-apply-btn" onclick="applyTLEFromModal()">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- TLE Name Badge -->
+<div id="tle-name-badge" onclick="openTLEInfo()" title="Click to see satellite info"></div>
+
+<!-- TLE Info Modal -->
+<div id="tle-info-modal">
+  <h3 id="tle-info-title">📡 Satellite Info</h3>
+  <div id="tle-info-rows"></div>
+  <button class="tle-info-close" onclick="closeTLEInfo()">Close</button>
+</div>
+
+<!-- TLE History Modal -->
+<div id="tle-history-modal">
+  <h3>📋 TLE Library</h3>
+  <div class="tle-folder-bar">
+    <button id="tle-folder-pick-btn" onclick="openTLEFolderPicker()">📂 Ouvrir dossier TLE</button>
+    <span id="tle-folder-name">Aucun dossier sélectionné</span>
+    <button class="tle-folder-rescan" id="tle-folder-rescan-btn" onclick="_tleFolderRescan()" style="display:none">↺ Actualiser</button>
+  </div>
+  <div id="tle-hist-list"></div>
+  <div class="tle-history-footer">
+    <button class="tle-hist-orbits-btn" id="tle-hist-load-sel-btn" onclick="_histLoadSelected()">🪐 Show orbits</button>
+    <button class="tle-hist-clear-btn" onclick="clearTLEHistory()">🗑 Clear History</button>
+    <button class="tle-hist-close-btn" onclick="closeTLEHistory()">Close</button>
+  </div>
+</div>
+
+<!-- Kepler 3D Overlay -->
+<div id="kepler3d-overlay">
+  <div id="kepler3d-canvas-wrap">
+    <canvas id="kepler3d-canvas"></canvas>
+    <div id="k3d-labels"></div>
+  </div>
+  <div id="kepler3d-panel">
+    <div class="k3dp-title">🪐 Keplerian Elements in 3D <button class="k3dp-close" onclick="closeKepler3D()">✕</button></div>
+    <button class="k3dp-sync-btn" id="k3d-sync-btn" onclick="k3dToggleSync()">⟳ Synced with main view</button>
+
+    <div class="k3dp-section">
+      <div class="k3dp-sec-title">Orbital Shape &amp; Size</div>
+      <div class="k3dp-row">
+        <span class="k3dp-lbl" style="color:#3c8aff">a</span>
+        <input type="range" class="k3dp-slider" id="k3d-a" min="6578" max="48164" value="6878" step="50" oninput="k3dSlider('a',this.value)">
+        <span class="k3dp-val" id="k3d-a-val">6878 km</span>
+      </div>
+      <div class="k3dp-row">
+        <span class="k3dp-lbl" style="color:#ff8800">e</span>
+        <input type="range" class="k3dp-slider" id="k3d-e" min="0" max="0.97" value="0.0" step="0.001" oninput="k3dSlider('e',this.value)">
+        <span class="k3dp-val" id="k3d-e-val">0.000</span>
+      </div>
+    </div>
+
+    <div class="k3dp-section">
+      <div class="k3dp-sec-title">Orbital Plane Orientation</div>
+      <div class="k3dp-row">
+        <span class="k3dp-lbl" style="color:#44dd88">i</span>
+        <input type="range" class="k3dp-slider" id="k3d-i" min="0" max="180" value="51.6" step="0.1" oninput="k3dSlider('i',this.value)">
+        <span class="k3dp-val" id="k3d-i-val">51.6°</span>
+      </div>
+      <div class="k3dp-row">
+        <span class="k3dp-lbl" style="color:#00cc66">Ω</span>
+        <input type="range" class="k3dp-slider" id="k3d-O" min="0" max="359.9" value="0" step="0.1" oninput="k3dSlider('O',this.value)">
+        <span class="k3dp-val" id="k3d-O-val">0.0°</span>
+      </div>
+    </div>
+
+    <div class="k3dp-section">
+      <div class="k3dp-sec-title">Position within Orbit</div>
+      <div class="k3dp-row">
+        <span class="k3dp-lbl" style="color:#9966ff">ω</span>
+        <input type="range" class="k3dp-slider" id="k3d-w" min="0" max="359.9" value="0" step="0.1" oninput="k3dSlider('w',this.value)">
+        <span class="k3dp-val" id="k3d-w-val">0.0°</span>
+      </div>
+      <div class="k3dp-row">
+        <span class="k3dp-lbl" style="color:#ff4444">ν</span>
+        <input type="range" class="k3dp-slider" id="k3d-nu" min="0" max="359.9" value="45" step="0.1" oninput="k3dSlider('nu',this.value)">
+        <span class="k3dp-val" id="k3d-nu-val">45.0°</span>
+      </div>
+    </div>
+
+    <div class="k3dp-section">
+      <div class="k3dp-sec-title">Legend</div>
+      <div class="k3dp-leg-row"><div class="k3dp-leg-swatch" style="background:#3c8aff"></div>Orbital ellipse</div>
+      <div class="k3dp-leg-row"><div class="k3dp-leg-swatch" style="background:#4488ff"></div>♈ Reference direction (vernal equinox)</div>
+      <div class="k3dp-leg-row"><div class="k3dp-leg-swatch" style="background:#00cc66"></div>Ω — RAAN arc · Ascending node line</div>
+      <div class="k3dp-leg-row"><div class="k3dp-leg-swatch" style="background:#44dd88"></div>i — Inclination arc</div>
+      <div class="k3dp-leg-row"><div class="k3dp-leg-swatch" style="background:#9966ff"></div>ω — Argument of perigee arc</div>
+      <div class="k3dp-leg-row"><div class="k3dp-leg-swatch" style="background:#ff4444"></div>ν — True anomaly arc</div>
+      <div class="k3dp-leg-row"><div class="k3dp-leg-swatch" style="background:#00eeff"></div>Satellite position</div>
+      <div class="k3dp-leg-row"><div class="k3dp-leg-swatch" style="background:#ff8800"></div>Periapsis point</div>
+    </div>
+
+    <div class="k3dp-hint">Drag to rotate · Scroll to zoom</div>
+  </div>
+</div>
+
+<!-- TLE Guide Overlay -->
+<div id="tle-guide-overlay">
+  <div id="tle-guide-vis">
+    <div class="tlg-main-title">📡 TLE Format Decoder</div>
+    <div class="tlg-subtitle">Two-Line Element Set — fully annotated structure · Hover or click a field on the right to highlight it in the TLE</div>
+    <div id="tlg-tle-box">
+      <div class="tlg-line-label">Line 0 — Satellite Name (optional)</div>
+      <div id="tlg-l0" style="color:rgba(200,220,255,0.7)"></div>
+      <div class="tlg-line-label">Line 1 — Propagation Parameters</div>
+      <div id="tlg-l1"></div>
+      <div class="tlg-line-label">Line 2 — Keplerian Orbital Elements</div>
+      <div id="tlg-l2"></div>
+    </div>
+    <div id="tlg-ruler-wrap"></div>
+    <div class="tlg-hint">↑ Column ruler (indices 0–68) · Click a field on the right to circle it in the TLE</div>
+  </div>
+  <div id="tle-guide-panel">
+    <div class="tlgp-title">TLE Fields <button class="tlgp-close" onclick="closeTLEGuide()">✕</button></div>
+    <div id="tlgp-fields"></div>
+  </div>
+</div>
+
+<!-- Ground Track overlay -->
+<!-- ===== PHASE 4 — WORLD MAP OVERLAY ===== -->
+<div id="worldmap-overlay">
+  <!-- Top bar -->
+  <div id="wmap-topbar">
+    <span id="wmap-title">🗺 Live World Map</span>
+    <button class="wmap-layer-btn active" id="wmap-btn-tracks" onclick="_wmapToggleLayer('tracks')">🛰 Tracks</button>
+    <button class="wmap-layer-btn active" id="wmap-btn-dots"   onclick="_wmapToggleLayer('dots')">● Live</button>
+    <button class="wmap-layer-btn active" id="wmap-btn-gs"     onclick="_wmapToggleLayer('gs')">📡 Stations</button>
+    <button class="wmap-layer-btn"        id="wmap-btn-jam"    onclick="_wmapToggleLayer('jam')">🔴 GPSJAM</button>
+    <button class="wmap-layer-btn"        id="wmap-btn-allsats" onclick="_wmapToggleAllSats()" title="Afficher tous les satellites (temps réel)">🛰 Tous sats</button>
+    <select id="wmap-style-sel" onchange="_wmapChangeStyle(this.value)" title="Style de carte">
+      <option value="dark" selected>🌑 Sombre</option>
+      <option value="satellite">🛰 Satellite</option>
+      <option value="hybrid">🌍 Hybride</option>
+      <option value="osm">🗺 OpenStreetMap</option>
+      <option value="terrain">🏔 Terrain</option>
+    </select>
+    <button id="wmap-close-btn" onclick="closeWorldMap()">✕ Close</button>
+  </div>
+  <!-- Body -->
+  <div id="wmap-body">
+    <!-- Leaflet map -->
+    <div id="wmap-container">
+      <div id="wmap-statusbar">Initialisation de la carte…</div>
+      <canvas id="wmap-allsat-canvas"></canvas>
+      <div id="wmap-allsats-count"></div>
+    </div>
+    <!-- Side panel -->
+    <div id="wmap-side">
+      <div class="wmap-section-title">Satellites actifs</div>
+      <ul id="wmap-legend-list"></ul>
+
+      <div class="wmap-section-title">GPSJAM — Interférences GPS</div>
+      <div id="wmap-gpsjam-wrap">
+
+        <!-- Cache section -->
+        <div id="wmap-jam-cache-section">
+          <div id="wmap-jam-cache-header">
+            <span>📁 Données locales</span>
+            <button class="wmap-cache-load" onclick="_gpsjamScanCache()" title="Rafraîchir la liste">↺</button>
+          </div>
+          <div id="wmap-jam-no-folder" style="display:none;">
+            <span style="color:#5577aa;font-size:10px;">Aucun dossier ORBITAL sélectionné.</span>
+            <button class="wmap-fetch-btn" style="padding:4px 0;font-size:10px;" onclick="_fsPickFolder().then(()=>_gpsjamScanCache())">📁 Sélectionner le dossier</button>
+          </div>
+          <div id="wmap-jam-date-list"></div>
+        </div>
+
+        <div style="height:1px;background:rgba(60,130,255,0.12);margin:4px 0;"></div>
+
+        <!-- Fetch from network -->
+        <input type="date" id="wmap-gpsjam-date">
+        <button class="wmap-fetch-btn" onclick="_gpsjamLoad()">⬇ Télécharger depuis GPSJAM</button>
+        <div id="wmap-gpsjam-status">Aucune donnée chargée</div>
+
+        <!-- Controls (visible once data loaded) -->
+        <div id="wmap-gpsjam-controls">
+
+          <!-- Palette -->
+          <div class="wmap-jam-ctrl-row">
+            <label class="wmap-jam-lbl">Palette de couleur</label>
+            <select class="wmap-jam-sel" id="wmap-jam-palette" onchange="_gpsjamSettingChange()">
+              <option value="gpsjam_official" selected>🗺 GPSJAM officiel (YlOrRd)</option>
+              <option value="thermal">🌡 Thermique (vert→rouge)</option>
+              <option value="military">🎖 Militaire (olive→rouge)</option>
+              <option value="radar">📡 Radar (noir→vert→blanc)</option>
+              <option value="alert">🚨 Alerte (bleu→orange→rouge)</option>
+              <option value="plasma">🔵 Plasma (violet→jaune)</option>
+            </select>
+          </div>
+
+          <!-- Gradient bar with threshold overlays -->
+          <div id="wmap-jam-gradient-outer" style="position:relative;margin:2px 0;">
+            <div id="wmap-jam-gradient-wrap">
+              <canvas id="wmap-jam-gradient-canvas" height="22"></canvas>
+              <div id="wmap-jam-gradient-labels">
+                <span>NUL</span><span>FAIBLE</span><span>MODÉRÉ</span><span>FORT</span><span>CRITIQUE</span>
+              </div>
+            </div>
+            <!-- Active range highlight -->
+            <div id="wmap-jam-thresh-lo" style="position:absolute;top:0;left:0;height:22px;background:rgba(4,6,18,0.72);pointer-events:none;"></div>
+            <div id="wmap-jam-thresh-hi" style="position:absolute;top:0;right:0;height:22px;background:rgba(4,6,18,0.72);pointer-events:none;"></div>
+          </div>
+
+          <!-- Min threshold -->
+          <div class="wmap-jam-ctrl-row">
+            <label class="wmap-jam-lbl">
+              <span>Seuil minimum</span>
+              <span class="wmap-jam-lbl-val" id="wmap-jam-min-val">0 %</span>
+            </label>
+            <input type="range" class="wmap-jam-slider" id="wmap-jam-min"
+                   min="0" max="75" value="5" step="1"
+                   oninput="_gpsjamSettingChange()">
+          </div>
+
+          <!-- Max threshold -->
+          <div class="wmap-jam-ctrl-row">
+            <label class="wmap-jam-lbl">
+              <span>Seuil maximum</span>
+              <span class="wmap-jam-lbl-val" id="wmap-jam-max-val">100 %</span>
+            </label>
+            <input type="range" class="wmap-jam-slider" id="wmap-jam-max"
+                   min="25" max="100" value="100" step="1"
+                   oninput="_gpsjamSettingChange()">
+          </div>
+
+          <!-- Opacity -->
+          <div class="wmap-jam-ctrl-row">
+            <label class="wmap-jam-lbl">
+              <span>Opacité des hexagones</span>
+              <span class="wmap-jam-lbl-val" id="wmap-jam-opacity-val">70 %</span>
+            </label>
+            <input type="range" class="wmap-jam-slider" id="wmap-jam-opacity"
+                   min="10" max="100" value="70" step="5"
+                   oninput="_gpsjamSettingChange()">
+          </div>
+
+          <!-- H3 Resolution -->
+          <div class="wmap-jam-ctrl-row">
+            <label class="wmap-jam-lbl">
+              <span>Résolution H3</span>
+              <span class="wmap-jam-lbl-val" id="wmap-jam-res-info">~6° / hex</span>
+            </label>
+            <select class="wmap-jam-sel" id="wmap-jam-res" onchange="_gpsjamSettingChange()">
+              <option value="4" selected>R4 — Brute (données GPSJAM)</option>
+              <option value="5">R5 — Fine (7× hexagones)</option>
+              <option value="6">R6 — Ultra-fine (49× hexagones) ⚠ lent</option>
+            </select>
+          </div>
+
+          <!-- Decimation / density -->
+          <div class="wmap-jam-ctrl-row">
+            <label class="wmap-jam-lbl">Densité d'affichage</label>
+            <select class="wmap-jam-sel" id="wmap-jam-decim" onchange="_gpsjamSettingChange()">
+              <option value="1">Toutes les cellules</option>
+              <option value="2" selected>1 cellule sur 2</option>
+              <option value="4">1 cellule sur 4</option>
+              <option value="8">1 cellule sur 8 (rapide)</option>
+            </select>
+          </div>
+
+          <!-- Info row -->
+          <div id="wmap-jam-info">
+            <span>Cellules : <strong id="wmap-jam-count">—</strong></span>
+            <span>Prob. max : <strong id="wmap-jam-maxcount">—</strong></span>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="wmap-section-title">Stations sol</div>
+      <div id="wmap-gs-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== TLE LIBRARY OVERLAY ===== -->
+<div id="tlelib-overlay">
+  <!-- Top bar -->
+  <div id="tlelib-topbar">
+    <span id="tlelib-title">📚 TLE Library</span>
+    <input type="text" id="tlelib-search" placeholder="Rechercher un satellite (nom ou NORAD)…" oninput="_tlelibSearchInput(this.value)">
+    <span id="tlelib-result-count">—</span>
+    <button class="tlelib-topbtn" id="tlelib-folder-btn" onclick="_tlelibGrantAccess()" title="Sélectionner le dossier ORBITAL (contenant le sous-dossier TLE/)">📁 Dossier</button>
+    <button class="tlelib-topbtn" id="tlelib-update-btn" onclick="_tlelibUpdateAll()">⬇ Update All TLE</button>
+    <button class="tlelib-topbtn" id="tlelib-close-btn" onclick="closeTLELibrary()">✕ Close</button>
+  </div>
+  <!-- Body -->
+  <div id="tlelib-body">
+    <!-- Left: source toggles + results list -->
+    <div id="tlelib-left">
+      <div id="tlelib-src-bar"><!-- source toggle buttons injected by JS --></div>
+      <div id="tlelib-status-bar">Sélectionnez le dossier ORBITAL pour charger les TLE.</div>
+      <div id="tlelib-list-wrap" onscroll="_tlelibOnScroll()">
+        <div id="tlelib-list-spacer">
+          <div id="tlelib-list-inner"></div>
+        </div>
+      </div>
+    </div>
+    <!-- Right: detail panel -->
+    <div id="tlelib-right">
+      <div id="tlelib-detail-empty">← Sélectionnez un satellite<br>pour afficher ses détails</div>
+      <div id="tlelib-detail-panel">
+        <div id="tlelib-det-name"></div>
+        <div id="tlelib-det-norad"></div>
+        <div class="tlelib-det-section">
+          <div class="tlelib-det-section-title">Source TLE</div>
+          <div id="tlelib-det-src-btns"></div>
+        </div>
+        <div class="tlelib-det-section">
+          <div class="tlelib-det-section-title">Historique des TLE</div>
+          <div id="tlelib-history-wrap">
+            <div id="tlelib-history-list"><div class="tlelib-hist-empty">—</div></div>
+          </div>
+        </div>
+        <div class="tlelib-det-section">
+          <div class="tlelib-det-section-title">Éléments orbitaux dérivés</div>
+          <div id="tlelib-det-derived" class="tlelib-det-grid"></div>
+        </div>
+        <div class="tlelib-det-section">
+          <div class="tlelib-det-section-title">TLE brut (source sélectionnée)</div>
+          <div id="tlelib-tle-preview">—</div>
+        </div>
+        <button id="tlelib-load-btn" onclick="_tlelibApplySat()">🚀 Charger dans la vue 3D</button>
+        <div id="tlelib-apply-status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CONSTELLATION PANEL ===== -->
+<div id="constellation-panel">
+  <div id="cp-header">
+    <span id="cp-title">🌐 Constellation</span>
+    <span id="cp-count">0 satellites</span>
+    <button id="cp-close" onclick="closeConstellationPanel()">✕ Close</button>
+  </div>
+  <div id="cp-scrollbody">
+    <!-- Controls -->
+    <div>
+      <div class="cp-section-title">Affichage</div>
+      <div id="cp-controls">
+        <div class="cp-toggle-row">
+          <input type="checkbox" class="cp-toggle" id="cp-show-orbits" onchange="_constellationSetShowOrbits(this.checked)">
+          <label class="cp-toggle-lbl" for="cp-show-orbits">Afficher les orbites (max 100 sats)</label>
+        </div>
+        <div class="cp-toggle-row">
+          <input type="checkbox" class="cp-toggle" id="cp-hide-main" onchange="_constellationHideMain(this.checked)">
+          <label class="cp-toggle-lbl" for="cp-hide-main">Masquer l'orbite principale</label>
+        </div>
+      </div>
+    </div>
+    <!-- Legend -->
+    <div>
+      <div class="cp-section-title">Couleur par régime orbital</div>
+      <div id="cp-legend"></div>
+    </div>
+    <!-- Sources -->
+    <div>
+      <div class="cp-section-title">Ajouter depuis une source locale</div>
+      <div id="cp-sources"></div>
+    </div>
+    <!-- Status -->
+    <div id="cp-status">Aucun satellite ajouté.</div>
+    <!-- Summary by regime -->
+    <div>
+      <div class="cp-section-title" id="cp-summary-title" style="display:none">Répartition par régime</div>
+      <div id="cp-summary"></div>
+    </div>
+  </div>
+  <div id="cp-footer">
+    <button class="cp-foot-btn" onclick="_constellationRebuildPoints()">↺ Rafraîchir</button>
+    <button class="cp-foot-btn danger" onclick="_constellationClearAll()">🗑 Vider tout</button>
+  </div>
+</div>
+
+<div id="groundtrack-overlay">
+  <div id="groundtrack-box">
+    <!-- Left: map -->
+    <div id="gt-map-area">
+      <div id="groundtrack-title">
+        <span>🌐 Ground Track</span>
+        <button class="gt-close-btn" onclick="closeGroundTrack()">✕ Close</button>
+      </div>
+      <div id="gt-map-wrap" style="position:relative;">
+        <canvas id="groundtrack-canvas"></canvas>
+        <div id="gt-sat-labels" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:hidden;"></div>
+      </div>
+      <div id="groundtrack-controls">
+        <label style="display:flex;align-items:center;gap:6px;">Orbits:
+          <input type="range" id="gt-orbits" min="1" max="10" value="3" step="1" style="width:80px;">
+          <span id="gt-orbits-val">3</span>
+        </label>
+        <span id="groundtrack-pos">Lat: —  Lon: —</span>
+      </div>
+      <div id="gt-legend"></div>
+    </div>
+    <!-- Right: orbital elements control panel -->
+    <div id="gt-ctrl-panel">
+      <div id="gt-ctrl-panel-title">Orbital Elements</div>
+
+      <!-- Preset buttons -->
+      <div class="gt-preset-row">
+        <button class="gt-preset-btn" data-gtpreset="LEO" onclick="_gtApplyPreset('LEO')">LEO</button>
+        <button class="gt-preset-btn" data-gtpreset="MEO" onclick="_gtApplyPreset('MEO')">MEO</button>
+        <button class="gt-preset-btn" data-gtpreset="GNSS" onclick="_gtApplyPreset('GNSS')">GNSS</button>
+        <button class="gt-preset-btn" data-gtpreset="GEO" onclick="_gtApplyPreset('GEO')">GEO</button>
+        <button class="gt-preset-btn" data-gtpreset="HEO" onclick="_gtApplyPreset('HEO')">HEO</button>
+        <button class="gt-preset-btn" data-gtpreset="SSO" onclick="_gtApplyPreset('SSO')">SSO</button>
+      </div>
+
+      <div class="gt-elem-sep"></div>
+
+      <!-- a -->
+      <div class="gt-elem-group">
+        <div class="gt-elem-hdr">
+          <span>a — semi-major axis</span>
+          <span class="gt-elem-val" id="gt-val-a">6878 km</span>
+        </div>
+        <input type="range" class="gt-elem-slider" id="gt-slider-a" min="6578" max="42164" step="10" value="6878"
+               oninput="_gtSliderChange('a', this.value)">
+      </div>
+
+      <!-- e -->
+      <div class="gt-elem-group">
+        <div class="gt-elem-hdr">
+          <span>e — eccentricity</span>
+          <span class="gt-elem-val" id="gt-val-e">0.000</span>
+        </div>
+        <input type="range" class="gt-elem-slider" id="gt-slider-e" min="0" max="0.95" step="0.001" value="0"
+               oninput="_gtSliderChange('e', this.value)">
+      </div>
+
+      <!-- i -->
+      <div class="gt-elem-group">
+        <div class="gt-elem-hdr">
+          <span>i — inclination</span>
+          <span class="gt-elem-val" id="gt-val-i">51.6°</span>
+        </div>
+        <input type="range" class="gt-elem-slider" id="gt-slider-i" min="0" max="180" step="0.1" value="51.6"
+               oninput="_gtSliderChange('i', this.value)">
+      </div>
+
+      <!-- Ω -->
+      <div class="gt-elem-group">
+        <div class="gt-elem-hdr">
+          <span>Ω — RAAN</span>
+          <span class="gt-elem-val" id="gt-val-omega_big">0°</span>
+        </div>
+        <input type="range" class="gt-elem-slider" id="gt-slider-omega_big" min="0" max="360" step="0.5" value="0"
+               oninput="_gtSliderChange('omega_big', this.value)">
+      </div>
+
+      <!-- ω -->
+      <div class="gt-elem-group">
+        <div class="gt-elem-hdr">
+          <span>ω — arg. of perigee</span>
+          <span class="gt-elem-val" id="gt-val-omega">0°</span>
+        </div>
+        <input type="range" class="gt-elem-slider" id="gt-slider-omega" min="0" max="360" step="0.5" value="0"
+               oninput="_gtSliderChange('omega', this.value)">
+      </div>
+
+      <!-- M₀ -->
+      <div class="gt-elem-group">
+        <div class="gt-elem-hdr">
+          <span>M₀ — mean anomaly</span>
+          <span class="gt-elem-val" id="gt-val-M0">0°</span>
+        </div>
+        <input type="range" class="gt-elem-slider" id="gt-slider-M0" min="0" max="360" step="0.5" value="0"
+               oninput="_gtSliderChange('M0', this.value)">
+      </div>
+
+      <div class="gt-elem-sep"></div>
+
+      <!-- Live derived info -->
+      <div id="gt-orbit-info">
+        <div class="gt-info-row"><span>Period T</span><span class="gt-info-val" id="gt-info-T">—</span></div>
+        <div class="gt-info-row"><span>Alt perigee</span><span class="gt-info-val" id="gt-info-hp">—</span></div>
+        <div class="gt-info-row"><span>Alt apogee</span><span class="gt-info-val" id="gt-info-ha">—</span></div>
+        <div class="gt-info-row"><span>Speed peri.</span><span class="gt-info-val" id="gt-info-vp">—</span></div>
+        <div class="gt-info-row"><span>Speed apo.</span><span class="gt-info-val" id="gt-info-va">—</span></div>
+        <div class="gt-info-row"><span>Incl.</span><span class="gt-info-val" id="gt-info-i">—</span></div>
+      </div>
+
+      <div class="gt-elem-sep"></div>
+
+      <!-- Speed control -->
+      <div style="font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--accent2); font-weight:600; margin-bottom:6px;">
+        Simulation Speed
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px;">
+        <button class="gt-preset-btn" id="gt-speed-1" onclick="_gtSetSpeed(1)">×1</button>
+        <button class="gt-preset-btn" id="gt-speed-10" onclick="_gtSetSpeed(10)">×10</button>
+        <button class="gt-preset-btn" id="gt-speed-100" onclick="_gtSetSpeed(100)">×100</button>
+        <button class="gt-preset-btn" id="gt-speed-1000" onclick="_gtSetSpeed(1000)">×1k</button>
+        <button class="gt-preset-btn" id="gt-speed-auto" onclick="_gtSetSpeedAuto()">Auto</button>
+      </div>
+      <input type="range" class="gt-elem-slider" id="gt-speed-slider"
+             min="0" max="5" step="0.05" value="0"
+             oninput="_gtSpeedSlider(this.value)"
+             style="margin-bottom:4px;">
+      <div style="text-align:right; font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text-bright);">
+        <span id="gt-speed-disp">×1</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TIER 1 — GROUND STATION PANEL ═══ -->
+<!-- Explanation overlay -->
+<div class="explanation-overlay" id="helpOverlay">
+  <div class="explanation-box">
+    <h3>Orbital Mechanics Explorer</h3>
+    <p>This tool visualizes the <strong>6 classical Keplerian orbital elements</strong> that uniquely define a satellite's orbit around Earth.</p>
+    <p><strong>Choose an orbit type</strong> from the top bar (LEO, MEO, GNSS, GEO, HEO, SSO) to load typical parameters, or select <em>Custom</em> to freely edit all elements.</p>
+    <p><strong>Click element buttons</strong> on the left to highlight each orbital element in the 3D view with visual annotations. Use the <strong>sliders</strong> in the right panel to modify values in real time.</p>
+    <p><strong>Drag</strong> to rotate the view. <strong>Scroll</strong> to zoom. The satellite animates along its orbit obeying Kepler's laws (faster at perigee, slower at apogee).</p>
+    <p>Earth radius ≈ 6,378 km. All altitudes are above Earth's surface.</p>
+    <button class="close-exp" onclick="hideHelp()">Got it</button>
+  </div>
+</div>
+
+<!-- ═══ PHASE 1 — CREDENTIALS MANAGER ═══ -->
+<div id="creds-panel">
+  <div id="creds-box">
+    <div id="creds-header">
+      <span style="font-size:16px">🔑</span>
+      <h3>API Credentials &amp; Keys</h3>
+      <button id="creds-close" onclick="closeCredentials()">✕</button>
+    </div>
+    <div id="creds-proxy-bar">
+      <div id="creds-proxy-dot"></div>
+      <div id="creds-proxy-text">Space-Track proxy : vérification…</div>
+      <button class="creds-test-btn" onclick="_credsCheckProxy()">↺ Check</button>
+      <button class="creds-test-btn" onclick="_credsShowLaunchHelp()" style="background:rgba(255,170,0,0.1);border-color:rgba(255,170,0,0.3);color:#ffcc44;">? Lancer</button>
+    </div>
+    <div id="creds-body">
+
+      <!-- Space-Track -->
+      <div class="creds-section">
+        <div class="creds-section-title">🛰 Space-Track — Source TLE principale</div>
+        <div class="creds-row">
+          <span class="creds-label">Email</span>
+          <div class="creds-input-wrap">
+            <input class="creds-input" id="creds-st-user" type="text" placeholder="your@email.com" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="creds-status" id="creds-st-status"></div>
+        </div>
+        <div class="creds-row">
+          <span class="creds-label">Password</span>
+          <div class="creds-input-wrap">
+            <input class="creds-input" id="creds-st-pass" type="password" placeholder="••••••••" autocomplete="off">
+            <button class="creds-eye" onclick="_credsToggleEye('creds-st-pass',this)">👁</button>
+          </div>
+          <button class="creds-save-btn" onclick="_credsSaveST()">Save</button>
+        </div>
+        <div class="creds-row">
+          <span class="creds-label">Proxy URL</span>
+          <div class="creds-input-wrap">
+            <input class="creds-input" id="creds-st-proxy" type="text" placeholder="http://localhost:5001" autocomplete="off">
+          </div>
+          <button class="creds-save-btn" onclick="_credsSaveSTProxy()">Save</button>
+        </div>
+        <div class="creds-note">
+          Compte gratuit : <a href="https://www.space-track.org/auth/createAccount" target="_blank">space-track.org/auth/createAccount</a><br>
+          Credentials en sessionStorage (effacés à la fermeture du tab). Proxy local requis — voir <code>proxy_st.py</code>.
+        </div>
+      </div>
+
+      <!-- MapTiler -->
+      <div class="creds-section">
+        <div class="creds-section-title">🗺 MapTiler — Fond de carte satellite</div>
+        <div class="creds-row">
+          <span class="creds-label">API Key</span>
+          <div class="creds-input-wrap">
+            <input class="creds-input" id="creds-mt-key" type="text" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="creds-status" id="creds-mt-status"></div>
+          <button class="creds-save-btn" onclick="_credsSaveMT()">Save</button>
+        </div>
+        <div class="creds-note">
+          Gratuit (100 000 req/mois) : <a href="https://cloud.maptiler.com/auth/widget?mode=signup" target="_blank">cloud.maptiler.com</a>
+          → Dashboard → API Keys. Stockée en localStorage.
+        </div>
+      </div>
+
+      <!-- Autorouter -->
+      <div class="creds-section">
+        <div class="creds-section-title">⚠ Autorouter — NOTAMs</div>
+        <div class="creds-row">
+          <span class="creds-label">Client ID</span>
+          <div class="creds-input-wrap">
+            <input class="creds-input" id="creds-ar-id" type="text" placeholder="client_id" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="creds-status" id="creds-ar-status"></div>
+        </div>
+        <div class="creds-row">
+          <span class="creds-label">Client Secret</span>
+          <div class="creds-input-wrap">
+            <input class="creds-input" id="creds-ar-secret" type="password" placeholder="••••••••" autocomplete="off">
+            <button class="creds-eye" onclick="_credsToggleEye('creds-ar-secret',this)">👁</button>
+          </div>
+          <button class="creds-save-btn" onclick="_credsSaveAR()">Save</button>
+        </div>
+        <div class="creds-note">
+          Compte gratuit : <a href="https://autorouter.eu/register" target="_blank">autorouter.eu/register</a>
+          → Profil → API Applications → créer une app. Stocké en sessionStorage.
+        </div>
+      </div>
+
+      <!-- Launch Library 2 -->
+      <div class="creds-section">
+        <div class="creds-section-title">🚀 Launch Library 2 — Timeline lancements (optionnel)</div>
+        <div class="creds-row">
+          <span class="creds-label">API Key</span>
+          <div class="creds-input-wrap">
+            <input class="creds-input" id="creds-ll2-key" type="text" placeholder="optionnel — 15 req/h sans clé" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="creds-status" id="creds-ll2-status"></div>
+          <button class="creds-save-btn" onclick="_credsSaveLL2()">Save</button>
+        </div>
+        <div class="creds-note">
+          Sans clé : 15 req/h (suffisant). Compte sur <a href="https://thespacedevs.com/login" target="_blank">thespacedevs.com</a>
+          pour 200 req/h. Stockée en localStorage.
+        </div>
+      </div>
+
+    </div><!-- end creds-body -->
+    <div id="creds-footer">
+      <button class="creds-footer-btn danger" onclick="_credsClearAll()">🗑 Clear all</button>
+      <button class="creds-footer-btn" onclick="closeCredentials()">Close</button>
+    </div>
+  </div>
+</div>
+
+
+
+
+<script src="./js/backend-bridge.js"></script>
+<script src="./js/main.js"></script>
+</body>
+</html>

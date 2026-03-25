@@ -1,0 +1,76 @@
+/* ─── Design tokens ─────────────────────────────────────────────────────────── */
+:root {
+  /* Backgrounds — deepening layers */
+  --bg:         #020912;               /* void */
+  --bg1:        #070e20;               /* sidebar surface */
+  --bg2:        #0c1630;               /* cards, inset panels */
+  --bg3:        #121e3a;               /* elevated / hover */
+  --bg-glass:   rgba(7,14,32,.94);     /* frosted glass panels */
+
+  /* Accent — electric blue */
+  --blue:       #4f8ff8;
+  --blue-dim:   rgba(79,143,248,.10);
+  --blue-mid:   rgba(79,143,248,.20);
+  --blue-glow:  rgba(79,143,248,.35);
+
+  /* Text — blue-tinted neutrals */
+  --text:        #c8d8f8;              /* body copy */
+  --text-dim:    #6882a4;              /* labels, secondaries — ~3.5:1 on --bg2 */
+  --text-muted:  #3d5070;             /* decorative chrome only */
+  --text-bright: #eef5ff;             /* headings, values */
+
+  /* Semantic risk palette */
+  --critical: #f05353;
+  --watch:    #fb8a30;
+  --routine:  #5a6e88;
+  --ok:       #22d464;
+  --warn:     #f0bb0e;
+  --rpo:      #c084fc;
+
+  /* Kp index levels */
+  --kp-low:  #22d464;
+  --kp-mid:  #f0bb0e;
+  --kp-high: #f05353;
+
+  /* Borders — layered blue tints */
+  --border:   rgba(79,143,248,.11);
+  --border2:  rgba(79,143,248,.22);
+  --border3:  rgba(79,143,248,.40);
+
+  /* Typography */
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'IBM Plex Sans', sans-serif;
+  --fs-xs: 10px;
+  --fs-sm: 11px;
+  --fs-md: 13px;
+
+  /* Spacing scale */
+  --gap-xs: 4px;
+  --gap-sm: 8px;
+  --gap-md: 12px;
+  --gap-lg: 20px;
+
+  /* Border-radius scale */
+  --r-xs:  3px;
+  --r-sm:  5px;
+  --r-md:  7px;
+  --r-lg:  10px;
+  --r-xl:  14px;
+
+  /* Elevation shadows */
+  --shadow-xs: 0 1px 4px rgba(0,0,0,.5);
+  --shadow-sm: 0 3px 10px rgba(0,0,0,.55);
+  --shadow-md: 0 8px 28px rgba(0,0,0,.65);
+  --shadow-lg: 0 24px 64px rgba(0,0,0,.80);
+
+  /* Transition presets */
+  --t-fast: .11s ease;
+  --t-base: .17s ease;
+  --t-slow: .28s cubic-bezier(.4,0,.2,1);
+
+  /* Layout */
+  --sb-h:      40px;
+  --sidebar-w: 284px;
+  --detail-w:  308px;
+  --drawer-h:  55vh;
+}

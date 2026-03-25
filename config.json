@@ -1,0 +1,46 @@
+{
+  "_comment": "Observer position and visibility parameters. Edit to your location.",
+  "observer": {
+    "lat": 46.9480,
+    "lon": 7.4474,
+    "alt_m": 540,
+    "name": "Berne"
+  },
+  "visibility": {
+    "minElevationDeg": 5,
+    "maxGroundDistKm": 2000,
+    "observerRadiusDeg": 70
+  },
+  "server": {
+    "port": 8080,
+    "host": "0.0.0.0"
+  },
+  "timings": {
+    "overheadRefreshMs": 1000,
+    "imagingTleRefreshMs": 21600000,
+    "conjunctionRefreshMs": 28800000,
+    "launchesRefreshMs": 900000,
+    "spaceWeatherRefreshMs": 600000,
+    "gpsJamRefreshMs": 21600000,
+    "snapshotIntervalMs": 300000
+  },
+  "maneuvers": {
+    "routinePatterns": ["STARLINK", "ONEWEB", "IRIDIUM"],
+    "surveillancePatterns": ["COSMOS 2", "LUCH", "GSSAP", "USA ", "SJ-"]
+  },
+  "threat": {
+    "weights": {
+      "capability": 0.35,
+      "origin": 0.30,
+      "geometry": 0.20,
+      "behavior": 0.15
+    },
+    "thresholds": {
+      "critical": 80,
+      "high": 60,
+      "elevated": 40,
+      "low": 20
+    },
+    "context": "CHE"
+  }
+}

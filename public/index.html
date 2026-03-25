@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ORBITAL — Space Operations Dashboard</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+
+  <!-- CSS — split by component -->
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/statusbar.css">
+  <link rel="stylesheet" href="/css/panels.css">
+  <link rel="stylesheet" href="/css/map.css">
+  <link rel="stylesheet" href="/css/widgets.css">
+  <link rel="stylesheet" href="/css/modals.css">
+</head>
+<body>
+
+  <!-- ── Top status bar ──────────────────────────────────────────────────── -->
+  <header id="statusbar">
+
+    <!-- Left zone: logo + clock + SSE dot -->
+    <div id="sb-left">
+      <span id="sb-logo">⬡ ORBITAL</span>
+      <div class="sb-sep"></div>
+      <span id="sb-utc" class="sb-mono">—</span>
+      <span id="sb-sse" class="sb-sse-dot" title="Connexion temps-réel SSE"></span>
+    </div>
+
+    <!-- Center zone: space weather badges + constellation health -->
+    <div id="sb-center">
+      <span class="sb-wx-label">MÉTÉO SPA.</span>
+      <span class="sb-badge" id="sb-kp">Kp —</span>
+      <span class="sb-badge sb-R" id="sb-R">R0</span>
+      <span class="sb-badge sb-S" id="sb-S">S0</span>
+      <span class="sb-badge sb-G" id="sb-G">G0</span>
+      <span class="sb-sep"></span>
+      <span class="sb-badge sb-const" id="sb-const" title="Santé des constellations orbitales">CONST —</span>
+    </div>
+
+    <!-- Right zone: OPS score · providers · actions -->
+    <div id="sb-right">
+      <button class="sb-confidence" id="sb-confidence" onclick="UI.openConfidenceModal()" title="Score de confiance opérationnel">OPS —</button>
+      <div class="sb-sep"></div>
+      <div class="sb-providers" title="État des fournisseurs de données">
+        <span class="sb-provider" id="sbp-spacetrack" title="Space-Track.org — TLEs &amp; CDM">ST</span>
+        <span class="sb-provider" id="sbp-celestrak"  title="CelesTrak — Catalogue orbital">CT</span>
+        <span class="sb-provider" id="sbp-noaa"       title="NOAA SWPC — Météo spatiale">WX</span>
+        <span class="sb-provider" id="sbp-ll2"        title="Launch Library 2 — Lancements">LL2</span>
+        <span class="sb-provider" id="sbp-socrates"   title="SOCRATES / CDM — Conjonctions">CJ</span>
+      </div>
+      <div id="sb-freshness" title="Fraîcheur des données par source"></div>
+      <div class="sb-sep"></div>
+      <button class="sb-action-btn sb-sitrep-btn" id="sb-sitrep-btn" onclick="UI.openSDA('sitrep')" title="Situation Report quotidien">⬡ SITREP</button>
+      <div class="sb-sep"></div>
+      <button class="sb-action-btn" onclick="UI.open3D()" title="Visualiseur orbital 3D éducatif">3D</button>
+      <button class="sb-action-btn" onclick="UI.openUCSCatalog()" title="Catalogue UCS — base de données satellite de l'Union of Concerned Scientists">UCS</button>
+      <button class="sb-action-btn" onclick="UI.openTLECatalog()" title="Catalogue TLE — visualiser et mettre à jour les TLEs">TLE</button>
+      <button class="sb-action-btn sb-sda-btn" onclick="UI.openSDA()" title="Space Domain Awareness — Watchlists, Manœuvres, Constellations, Screening" aria-label="SDA Command">SDA</button>
+      <button class="sb-action-btn" onclick="PLOTS_STUDIO.open()" title="Plots Studio — évolution temporelle des paramètres orbitaux" aria-label="Plots Studio">📊 Plots</button>
+      <button class="sb-action-btn" onclick="UI.openInfo()" title="Documentation — aide et informations sur chaque module" aria-label="Documentation">Doc</button>
+      <button class="sb-action-btn sb-action-icon" onclick="UI.openSettings()" title="Paramètres / Credentials" aria-label="Paramètres">&#9881;</button>
+    </div>
+
+  </header>
+
+  <!-- Keyboard shortcut hint overlay -->
+  <div id="shortcut-overlay" class="modal hidden" onclick="if(event.target===this)UI.closeShortcutHint()">
+    <div class="modal-box" style="max-width:480px">
+      <div class="modal-header">
+        <div class="modal-header-title"><span class="modal-header-icon">⌨</span> Raccourcis clavier</div>
+        <button class="modal-close-btn" onclick="UI.closeShortcutHint()" aria-label="Fermer">✕</button>
+      </div>
+      <div class="modal-body" style="padding:16px 20px">
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:12px">
+          <kbd class="kbd">S</kbd><span>SDA Command (espace tactique)</span>
+          <kbd class="kbd">1–5</kbd><span>Onglets SDA (Watchlists / Manœuvres / Constellations / Screening / SITREP)</span>
+          <kbd class="kbd">P</kbd><span>Plots Studio — évolution orbitale</span>
+          <kbd class="kbd">T</kbd><span>Catalogue TLE</span>
+          <kbd class="kbd">R</kbd><span>Forcer le rafraîchissement des TLEs</span>
+          <kbd class="kbd">C</kbd><span>Afficher / masquer les contrôles carte</span>
+          <kbd class="kbd">G</kbd><span>Voir dans Orbital Mechanics Explorer (panel détail ouvert)</span>
+          <kbd class="kbd">Echap</kbd><span>Fermer panneau / overlay actif</span>
+          <kbd class="kbd">?</kbd><span>Afficher / masquer cette aide</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings modal -->
+  <div id="settings-modal" class="modal hidden" onclick="if(event.target===this)UI.closeSettings()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-header-title">
+          <span class="modal-header-icon">⚙</span>
+          Paramètres
+        </div>
+        <button class="modal-close-btn" onclick="UI.closeSettings()" aria-label="Fermer">✕</button>
+      </div>
+
+      <div class="modal-body">
+
+        <!-- SpaceTrack section -->
+        <div class="settings-section">
+          <div class="settings-section-header">
+            <span class="settings-title">SpaceTrack</span>
+            <a href="https://www.space-track.org" target="_blank" class="settings-ext-link">space-track.org ↗</a>
+          </div>
+          <p class="settings-desc">Requis pour les CDM (conjonctions) et TLEs complets. Inscription gratuite.</p>
+          <div class="settings-field-group">
+            <label class="settings-label">
+              <span class="settings-label-text">Identifiant (email)</span>
+              <input type="email" id="st-user" placeholder="user@example.com" autocomplete="username">
+            </label>
+            <label class="settings-label">
+              <span class="settings-label-text">Mot de passe</span>
+              <input type="password" id="st-pass" placeholder="••••••••" autocomplete="current-password">
+            </label>
+          </div>
+          <div class="settings-actions">
+            <button class="btn-primary" onclick="UI.saveCredentials()">💾 Enregistrer</button>
+            <button class="btn-secondary" onclick="UI.testSpaceTrack()">🔗 Tester</button>
+          </div>
+          <div id="st-status" class="settings-status"></div>
+        </div>
+
+        <div class="modal-section-divider"></div>
+
+        <!-- Observer section -->
+        <div class="settings-section">
+          <div class="settings-section-header">
+            <span class="settings-title">Observateur</span>
+          </div>
+          <p class="settings-desc">Position de référence pour les calculs de passage et les anneaux d'élévation.</p>
+          <div class="obs-field-group">
+            <label class="settings-label">
+              <span class="settings-label-text">Latitude</span>
+              <input type="number" id="obs-lat" step="0.0001" min="-90" max="90" placeholder="46.9480">
+            </label>
+            <label class="settings-label">
+              <span class="settings-label-text">Longitude</span>
+              <input type="number" id="obs-lon" step="0.0001" min="-180" max="180" placeholder="7.4474">
+            </label>
+            <label class="settings-label">
+              <span class="settings-label-text">Altitude (m)</span>
+              <input type="number" id="obs-alt" step="1" min="0" placeholder="540">
+            </label>
+          </div>
+          <div class="settings-actions">
+            <button class="btn-primary" onclick="UI.saveObserver()">💾 Enregistrer</button>
+          </div>
+          <div id="obs-status" class="settings-status"></div>
+        </div>
+
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Ticker hidden — items appended silently for JS compat -->
+  <div id="alert-ticker" aria-hidden="true">
+    <div class="ticker-inner" id="ticker-inner"></div>
+  </div>
+
+  <!-- Launch detail modal -->
+  <div id="launch-modal" class="modal hidden" onclick="if(event.target===this)UI.closeLaunchModal()">
+    <div class="modal-box modal-box-lg">
+      <div class="modal-header">
+        <div class="modal-header-title">
+          <span class="modal-header-icon">🚀</span>
+          <span id="lm-title">Lancement</span>
+        </div>
+        <button class="modal-close-btn" onclick="UI.closeLaunchModal()" aria-label="Fermer">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="lm-grid">
+
+          <!-- Left: info + countdown -->
+          <div class="lm-info">
+            <div class="lm-fields">
+              <div class="lm-field-row">
+                <span class="lm-label">Mission</span>
+                <span class="lm-value" id="lm-mission">—</span>
+              </div>
+              <div class="lm-field-row">
+                <span class="lm-label">Véhicule</span>
+                <span class="lm-value" id="lm-vehicle">—</span>
+              </div>
+              <div class="lm-field-row">
+                <span class="lm-label">Opérateur</span>
+                <span class="lm-value" id="lm-provider">—</span>
+              </div>
+              <div class="lm-field-row">
+                <span class="lm-label">Orbite</span>
+                <span class="lm-value" id="lm-orbit">—</span>
+              </div>
+              <div class="lm-field-row">
+                <span class="lm-label">Site</span>
+                <span class="lm-value" id="lm-location">—</span>
+              </div>
+              <div class="lm-field-row">
+                <span class="lm-label">Statut</span>
+                <span class="lm-value lm-status" id="lm-status">—</span>
+              </div>
+            </div>
+
+            <div class="lm-countdown-box">
+              <div class="lm-countdown-eyebrow">Compte à rebours</div>
+              <div class="lm-countdown-value" id="lm-countdown">—</div>
+              <div class="lm-net" id="lm-net">—</div>
+            </div>
+
+            <div class="lm-actions">
+              <button class="btn-primary" id="lm-map-btn" onclick="UI.launchShowOnMap()">🗺 Carte</button>
+              <a class="btn-secondary lm-webcast" id="lm-webcast" href="#" target="_blank" style="display:none">📡 Webcast</a>
+            </div>
+          </div>
+
+          <!-- Right: mission timeline -->
+          <div class="lm-timeline-col">
+            <div class="lm-section-title">
+              <span class="lm-section-icon">⏱</span> TIMELINE MISSION
+            </div>
+            <div class="lm-timeline-wrap">
+              <div class="launch-timeline" id="lm-timeline"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confidence detail modal -->
+  <div id="confidence-modal" class="modal hidden" onclick="if(event.target===this)UI.closeConfidenceModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-header-title">
+          <span class="modal-header-icon">📊</span>
+          Score de confiance opérationnel
+        </div>
+        <button class="modal-close-btn" onclick="UI.closeConfidenceModal()" aria-label="Fermer">✕</button>
+      </div>
+      <div class="modal-body">
+
+        <div class="conf-score-hero">
+          <div class="conf-grade-ring">
+            <div class="conf-grade" id="cm-grade">—</div>
+          </div>
+          <div class="conf-score-val" id="cm-score">—/100</div>
+          <div class="conf-label">Indice OPS</div>
+        </div>
+
+        <div class="conf-blocks" id="cm-blocks"></div>
+
+        <div class="conf-note">
+          Basé sur la fraîcheur des données, la santé des fournisseurs et la qualité de la surveillance orbitale.
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Main layout ────────────────────────────────────────────────────── -->
+  <main id="layout">
+
+    <!-- Left sidebar -->
+    <aside id="sidebar">
+
+      <button id="sidebar-toggle" class="sidebar-toggle" onclick="UI.toggleSidebar()" title="Toggle sidebar">&#9776;</button>
+
+      <!-- ── ALERTES zone (always visible) ─────────────────────────────────── -->
+      <div class="sidebar-zone">
+        <div class="sidebar-zone-label">ALERTES</div>
+
+        <!-- Active launch banner (hidden by default) -->
+        <div id="launch-banner" class="launch-banner hidden">
+          <div class="lbanner-label">LANCEMENT EN COURS</div>
+          <div class="lbanner-name" id="lbanner-name">—</div>
+          <div class="lbanner-countdown" id="lbanner-countdown">—</div>
+        </div>
+
+        <!-- Conjunctions first — highest priority alert -->
+        <section class="panel" id="panel-conjunctions">
+          <div class="panel-header collapsible" onclick="UI.togglePanel('conjunctions')">
+            <span class="panel-title">CONJONCTIONS</span>
+            <span class="panel-badge danger" id="conjunctions-count">—</span>
+            <span class="panel-caret" id="caret-conjunctions">▾</span>
+          </div>
+          <div class="panel-body" id="panel-body-conjunctions">
+            <div id="conjunctions-list" class="scroll-list">
+              <div class="skeleton-row"><div class="skeleton-row-body"><div class="skeleton skeleton-line w-full"></div><div class="skeleton skeleton-line w-half"></div></div></div>
+              <div class="skeleton-row"><div class="skeleton-row-body"><div class="skeleton skeleton-line w-3q"></div><div class="skeleton skeleton-line w-1q"></div></div></div>
+              <div class="skeleton-row"><div class="skeleton-row-body"><div class="skeleton skeleton-line w-full"></div><div class="skeleton skeleton-line w-half"></div></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Overhead satellites -->
+        <section class="panel" id="panel-overhead">
+          <div class="panel-header collapsible" onclick="UI.togglePanel('overhead')">
+            <span class="panel-title">OVERHEAD</span>
+            <span class="panel-badge" id="overhead-count">—</span>
+            <span class="panel-caret" id="caret-overhead">▾</span>
+          </div>
+          <div class="panel-body" id="panel-body-overhead">
+            <div id="overhead-filter-bar"></div>
+            <div id="overhead-list" class="scroll-list">
+              <div class="skeleton-row"><div class="skeleton-row-body"><div class="skeleton skeleton-line w-3q"></div><div class="skeleton skeleton-line w-half"></div></div><div class="skeleton skeleton-line" style="width:32px;height:24px;border-radius:4px;flex-shrink:0"></div></div>
+              <div class="skeleton-row"><div class="skeleton-row-body"><div class="skeleton skeleton-line w-full"></div><div class="skeleton skeleton-line w-1q"></div></div><div class="skeleton skeleton-line" style="width:32px;height:24px;border-radius:4px;flex-shrink:0"></div></div>
+              <div class="skeleton-row"><div class="skeleton-row-body"><div class="skeleton skeleton-line w-3q"></div><div class="skeleton skeleton-line w-half"></div></div><div class="skeleton skeleton-line" style="width:32px;height:24px;border-radius:4px;flex-shrink:0"></div></div>
+              <div class="skeleton-row"><div class="skeleton-row-body"><div class="skeleton skeleton-line w-full"></div><div class="skeleton skeleton-line w-1q"></div></div><div class="skeleton skeleton-line" style="width:32px;height:24px;border-radius:4px;flex-shrink:0"></div></div>
+            </div>
+          </div>
+        </section>
+
+      </div><!-- end ALERTES zone -->
+
+      <!-- ── CONTEXTE zone (tabbed) ─────────────────────────────────────────── -->
+      <div class="sidebar-zone sidebar-zone-ctx">
+        <div class="sidebar-zone-label">CONTEXTE</div>
+
+        <div class="ctx-tabs" id="ctx-tabs">
+          <button class="ctx-tab ctx-active" data-ctx="launches" onclick="UI.switchCtxTab('launches')">LANCEMENTS</button>
+          <button class="ctx-tab" data-ctx="weather" onclick="UI.switchCtxTab('weather')">MÉTÉO</button>
+          <button class="ctx-tab" data-ctx="opslog" onclick="UI.switchCtxTab('opslog')">JOURNAL</button>
+          <button class="ctx-tab" data-ctx="ops" onclick="UI.switchCtxTab('ops')">OPS</button>
+        </div>
+
+        <!-- Launches tab -->
+        <section class="panel ctx-panel ctx-active" id="panel-launches" data-ctx="launches">
+          <div class="panel-header collapsible" onclick="UI.togglePanel('launches')">
+            <span class="panel-title">LANCEMENTS</span>
+            <span class="panel-badge" id="launches-count">—</span>
+            <span class="panel-caret" id="caret-launches">▾</span>
+          </div>
+          <div class="panel-body" id="panel-body-launches">
+            <div id="launches-list" class="scroll-list">
+              <div class="skeleton-row"><div class="skeleton skeleton-line" style="width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:4px"></div><div class="skeleton-row-body"><div class="skeleton skeleton-line w-3q"></div><div class="skeleton skeleton-line w-half"></div></div></div>
+              <div class="skeleton-row"><div class="skeleton skeleton-line" style="width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:4px"></div><div class="skeleton-row-body"><div class="skeleton skeleton-line w-full"></div><div class="skeleton skeleton-line w-1q"></div></div></div>
+              <div class="skeleton-row"><div class="skeleton skeleton-line" style="width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:4px"></div><div class="skeleton-row-body"><div class="skeleton skeleton-line w-3q"></div><div class="skeleton skeleton-line w-half"></div></div></div>
+              <div class="skeleton-row"><div class="skeleton skeleton-line" style="width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:4px"></div><div class="skeleton-row-body"><div class="skeleton skeleton-line w-half"></div><div class="skeleton skeleton-line w-1q"></div></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Weather tab -->
+        <section class="panel ctx-panel" id="panel-weather" data-ctx="weather">
+          <div class="panel-header collapsible" onclick="UI.togglePanel('weather')">
+            <span class="panel-title">MÉTÉO SPATIALE</span>
+            <span class="panel-caret" id="caret-weather">▾</span>
+          </div>
+          <div class="panel-body" id="panel-body-weather">
+            <div id="weather-body">
+              <div class="kp-row">
+                <span class="kp-label">Kp</span>
+                <div class="kp-bar-wrap">
+                  <div class="kp-bar" id="kp-bar"></div>
+                </div>
+                <span class="kp-value" id="kp-value">—</span>
+              </div>
+              <div class="noaa-scales" id="noaa-scales">
+                <span class="scale-chip" id="scale-R">R0</span>
+                <span class="scale-chip" id="scale-S">S0</span>
+                <span class="scale-chip" id="scale-G">G0</span>
+              </div>
+              <canvas id="kp-chart" width="230" height="44"></canvas>
+              <div id="weather-forecast" class="forecast-row"></div>
+              <div id="weather-updated" class="muted-ts">—</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Ops log tab -->
+        <section class="panel ctx-panel" id="panel-opslog" data-ctx="opslog">
+          <div class="panel-header collapsible" onclick="UI.togglePanel('opslog')">
+            <span class="panel-title">JOURNAL OPS</span>
+            <span class="panel-badge" id="opslog-count">—</span>
+            <span class="opslog-live" id="opslog-live">LIVE</span>
+            <span class="panel-caret" id="caret-opslog">▾</span>
+          </div>
+          <div class="panel-body" id="panel-body-opslog">
+            <div class="opslog-toolbar">
+              <button class="opslog-export-btn" onclick="UI.exportOpsLog('csv')" title="Télécharger le journal en CSV">⬇ CSV</button>
+              <button class="opslog-export-btn" onclick="UI.exportOpsLog('json')" title="Télécharger le journal en JSON">⬇ JSON</button>
+            </div>
+            <div id="opslog-list" class="scroll-list opslog-list">
+              <div class="skeleton-row"><div class="skeleton-row-body"><div class="skeleton skeleton-line w-1q" style="margin-bottom:2px"></div><div class="skeleton skeleton-line w-3q"></div></div></div>
+              <div class="skeleton-row"><div class="skeleton-row-body"><div class="skeleton skeleton-line w-1q" style="margin-bottom:2px"></div><div class="skeleton skeleton-line w-half"></div></div></div>
+              <div class="skeleton-row"><div class="skeleton-row-body"><div class="skeleton skeleton-line w-1q" style="margin-bottom:2px"></div><div class="skeleton skeleton-line w-full"></div></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- OPS / Confidence tab -->
+        <section class="panel ctx-panel" id="panel-confidence" data-ctx="ops">
+          <div class="panel-header conf-panel-header" onclick="UI.openConfidenceModal()" title="Ouvrir le détail du score OPS">
+            <span class="panel-title">INDICE OPS</span>
+            <span class="conf-sidebar-grade" id="sidebar-grade">—</span>
+          </div>
+          <div class="conf-sidebar-body" id="sidebar-conf-body">
+            <div class="conf-sb-row">
+              <span class="csb-label">ORBITAL</span>
+              <div class="csb-bar-wrap"><div class="csb-bar" id="csb-bar-overflight"></div></div>
+              <span class="csb-score" id="csb-score-overflight">—</span>
+            </div>
+            <div class="conf-sb-row">
+              <span class="csb-label">LANCEMENT</span>
+              <div class="csb-bar-wrap"><div class="csb-bar" id="csb-bar-launches"></div></div>
+              <span class="csb-score" id="csb-score-launches">—</span>
+            </div>
+            <div class="conf-sb-row">
+              <span class="csb-label">CONJONCTION</span>
+              <div class="csb-bar-wrap"><div class="csb-bar" id="csb-bar-conjunctions"></div></div>
+              <span class="csb-score" id="csb-score-conjunctions">—</span>
+            </div>
+            <div class="conf-sb-row">
+              <span class="csb-label">FOURNISSEURS</span>
+              <div class="csb-bar-wrap"><div class="csb-bar" id="csb-bar-providers"></div></div>
+              <span class="csb-score" id="csb-score-providers">—</span>
+            </div>
+          </div>
+        </section>
+
+      </div><!-- end CONTEXTE zone -->
+
+    </aside>
+
+    <!-- ── Main area: map + detail panel ─────────────────────────────────── -->
+    <div id="main-area">
+
+    <!-- Map area -->
+    <div id="map-wrap">
+      <div id="threat-map"></div>
+
+      <!-- Legend — bottom right -->
+      <div id="map-legend">
+        <div class="leg-section-title">SATELLITES</div>
+        <div class="leg-item"><span class="leg-dot critical"></span><span>CRITICAL</span></div>
+        <div class="leg-item"><span class="leg-dot high"></span><span>HIGH</span></div>
+        <div class="leg-item"><span class="leg-dot elevated"></span><span>ELEVATED</span></div>
+        <div class="leg-item"><span class="leg-dot low"></span><span>LOW</span></div>
+        <div class="leg-item"><span class="leg-dot routine"></span><span>ROUTINE</span></div>
+        <div class="leg-divider"></div>
+        <div class="leg-item"><span class="leg-dot observer"></span><span>Observateur</span></div>
+        <div class="leg-item"><span class="leg-dot launch"></span><span>Corridor lancement</span></div>
+        <div class="leg-item leg-gpsjam hidden">
+          <span class="leg-swatch-gpsjam"></span>
+          <span>GPS Jamming — <span id="gpsjam-date">—</span></span>
+        </div>
+      </div>
+
+      <!-- Statusbar — bottom center -->
+      <div id="map-statusbar">En attente de données…</div>
+
+      <!-- Layer toggle buttons — top LEFT, away from detail panel -->
+      <div id="map-overlay-btn">
+        <!-- Collapse toggle -->
+        <button id="map-overlay-toggle" onclick="UI.toggleMapOverlay()" title="Réduire / Afficher les contrôles carte (C)">
+          <span id="map-overlay-toggle-icon">◀</span> Contrôles
+        </button>
+
+        <!-- Layer toggles -->
+        <div class="map-btn-group">
+          <button class="map-btn active" id="btn-layer-sats"    onclick="UI.toggleLayer('sats')"    title="Afficher/masquer les satellites">Sats</button>
+          <button class="map-btn active" id="btn-layer-rings"   onclick="UI.toggleLayer('rings')"   title="Anneaux d'élévation (10° / 30° / 60°)">Élév.</button>
+          <button class="map-btn"        id="btn-layer-launches" onclick="UI.toggleLayer('launches')" title="Corridors de lancement">Corridors</button>
+          <button class="map-btn"        id="btn-layer-gpsjam"  onclick="UI.toggleLayer('gpsjam')"  title="GPS Jamming — données quotidiennes gpsjam.org">GPSJAM</button>
+        </div>
+
+        <!-- Satellite display options -->
+        <div class="map-btn-group">
+          <button class="map-btn" id="btn-layer-tracks"
+            onclick="UI.toggleMapTracks()"
+            title="Afficher la trajectoire orbitale prévue des satellites (100 min, pas 30 s)">Traces</button>
+          <label class="map-refresh-label" title="Fréquence de mise à jour de la position des satellites sur la carte">
+            Refresh
+            <select id="map-refresh-sel" class="map-refresh-sel"
+              onchange="UI.setMapRefreshRate(this.value)">
+              <option value="1000">1 s</option>
+              <option value="2000">2 s</option>
+              <option value="3000" selected>3 s</option>
+              <option value="5000">5 s</option>
+              <option value="10000">10 s</option>
+              <option value="30000">30 s</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- Threat-level filter -->
+        <div class="map-btn-group" id="map-threat-filter">
+          <button class="map-btn active" id="btn-threat-all"      onclick="MAP_API.setThreatFilter('ALL')"      title="Afficher tous les niveaux de menace">Tout</button>
+          <button class="map-btn"        id="btn-threat-elevated" onclick="MAP_API.setThreatFilter('ELEVATED')" title="Masquer ROUTINE et LOW" style="color:#fb8a30">≥ELEV</button>
+          <button class="map-btn"        id="btn-threat-high"     onclick="MAP_API.setThreatFilter('HIGH')"     title="CRITICAL et HIGH uniquement" style="color:#fb6b3c">≥HIGH</button>
+          <button class="map-btn"        id="btn-threat-critical" onclick="MAP_API.setThreatFilter('CRITICAL')" title="CRITICAL uniquement" style="color:#f05353">CRIT</button>
+        </div>
+
+        <!-- Map styles -->
+        <div class="map-btn-group" id="map-style-btns">
+          <button class="map-btn map-style-btn active" data-map-style="dark"      onclick="MAP_API.changeStyle('dark')"      title="Fond sombre">Dark</button>
+          <button class="map-btn map-style-btn"        data-map-style="satellite" onclick="MAP_API.changeStyle('satellite')" title="Imagerie satellite Esri">Satellite</button>
+          <button class="map-btn map-style-btn"        data-map-style="hybrid"    onclick="MAP_API.changeStyle('hybrid')"    title="Satellite + labels">Hybride</button>
+          <button class="map-btn map-style-btn"        data-map-style="osm"       onclick="MAP_API.changeStyle('osm')"       title="OpenStreetMap">OSM</button>
+          <button class="map-btn map-style-btn"        data-map-style="terrain"   onclick="MAP_API.changeStyle('terrain')"   title="Carte topographique Esri">Terrain</button>
+        </div>
+
+        <!-- GPSJAM control panel — nested, appears below buttons when layer is active -->
+        <div id="gpsjam-panel" class="gpsjam-panel hidden">
+          <div class="gpsjam-header">
+            <span class="gpsjam-panel-title">GPS Jamming</span>
+            <div style="display:flex;align-items:center;gap:6px">
+              <a href="https://gpsjam.org" target="_blank" class="gpsjam-src-link" title="Source: gpsjam.org">gpsjam.org ↗</a>
+              <button class="gpsjam-close-btn" onclick="UI.closeGPSJamPanel()" title="Fermer le panneau (la couche reste active)" aria-label="Fermer GPS Jamming">✕</button>
+            </div>
+          </div>
+
+          <div class="gpsjam-section-label">Données en cache</div>
+          <div class="gpsjam-row">
+            <select id="gpsjam-date-sel" class="gpsjam-sel" title="Sélectionner une date en cache"></select>
+            <button class="gpsjam-load-btn" id="gpsjam-load-btn" title="Charger la date sélectionnée">Charger</button>
+          </div>
+
+          <div class="gpsjam-section-label" style="margin-top:8px">Télécharger une date</div>
+          <div class="gpsjam-row">
+            <input type="date" id="gpsjam-date-input" class="gpsjam-sel" title="Date à télécharger depuis gpsjam.org">
+            <button class="gpsjam-load-btn" id="gpsjam-fetch-btn" title="Télécharger depuis gpsjam.org">↓ Fetch</button>
+          </div>
+
+          <div class="gpsjam-status-row">
+            <span class="gpsjam-status-dot" id="gpsjam-status-dot"></span>
+            <span class="gpsjam-status" id="gpsjam-status">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- sat-detail was here — moved to #main-area sibling below -->
+    </div><!-- end #map-wrap -->
+
+    <!-- Satellite detail panel — flex sibling of map-wrap, pushes map left -->
+    <div id="sat-detail" class="sat-detail hidden">
+      <div class="sat-detail-inner">
+        <div class="satd-header">
+          <div class="satd-header-main">
+            <span class="satd-name" id="satd-name">—</span>
+            <button class="satd-close" onclick="UI.closeDetail()" aria-label="Fermer le panneau">&#x2715;</button>
+          </div>
+          <div class="satd-header-meta" id="satd-header-meta"></div>
+        </div>
+        <div class="satd-body" id="satd-body"></div>
+      </div>
+    </div>
+
+    </div><!-- end #main-area -->
+
+  </main>
+
+  <!-- ── 3D Orbital Mechanics Explorer — bottom drawer ─────────────────── -->
+  <div id="orbital-modal" class="orbital-drawer">
+    <div class="orbital-drawer-handle"></div>
+    <div class="orbital-modal-bar">
+      <span class="orbital-modal-title">Orbital Mechanics Explorer</span>
+      <div class="orbital-modal-actions">
+        <a id="orbital-modal-newwin" href="/orbital" target="_blank" class="orbital-modal-btn" title="Ouvrir dans un nouvel onglet">Nouvel onglet &#x2197;</a>
+        <button class="orbital-modal-btn" onclick="UI.close3D()" title="Fermer">&#x2715; Fermer</button>
+      </div>
+    </div>
+    <iframe id="orbital-iframe" src="about:blank" allowfullscreen></iframe>
+  </div>
+
+  <!-- UCS Catalog modal is built lazily by 17-ucs-catalog.js -->
+
+  <!-- ── Info / Documentation modal ───────────────────────────────────── -->
+  <div id="info-modal" class="modal hidden" onclick="if(event.target===this)UI.closeInfo()">
+    <div class="modal-box info-box">
+
+      <div class="modal-header">
+        <div class="modal-header-title">
+          <span class="modal-header-icon">ℹ</span>
+          Documentation — ORBITAL Space Ops Dashboard
+        </div>
+        <button class="modal-close-btn" onclick="UI.closeInfo()" aria-label="Fermer">✕</button>
+      </div>
+
+      <div class="info-layout">
+
+        <!-- Left nav -->
+        <nav class="info-nav" id="info-nav">
+          <div class="info-nav-group">
+            <div class="info-nav-label">Présentation</div>
+            <a class="info-nav-link" href="#info-overview">Vue d'ensemble</a>
+            <a class="info-nav-link" href="#info-arch">Architecture</a>
+            <a class="info-nav-link" href="#info-shortcuts">Raccourcis clavier</a>
+          </div>
+          <div class="info-nav-group">
+            <div class="info-nav-label">Interface</div>
+            <a class="info-nav-link" href="#info-statusbar">Barre de statut</a>
+            <a class="info-nav-link" href="#info-ticker">Ticker d'alertes</a>
+            <a class="info-nav-link" href="#info-sidebar">Panneau latéral</a>
+            <a class="info-nav-link" href="#info-map">Carte interactive</a>
+            <a class="info-nav-link" href="#info-detail">Panneau satellite</a>
+          </div>
+          <div class="info-nav-group">
+            <div class="info-nav-label">Données</div>
+            <a class="info-nav-link" href="#info-overhead">Satellites overhead</a>
+            <a class="info-nav-link" href="#info-weather">Météo spatiale</a>
+            <a class="info-nav-link" href="#info-launches">Lancements</a>
+            <a class="info-nav-link" href="#info-conjunctions">Conjonctions</a>
+            <a class="info-nav-link" href="#info-tles">TLEs</a>
+            <a class="info-nav-link" href="#info-ucs">Base UCS</a>
+            <a class="info-nav-link" href="#info-gpsjam">GPS Jamming</a>
+            <a class="info-nav-link" href="#info-ops">Indice OPS</a>
+          </div>
+          <div class="info-nav-group">
+            <div class="info-nav-label">Outils</div>
+            <a class="info-nav-link" href="#info-tlecatalog">Catalogue TLE</a>
+            <a class="info-nav-link" href="#info-ucscatalog">Catalogue UCS</a>
+            <a class="info-nav-link" href="#info-3d">3D Explorer</a>
+            <a class="info-nav-link" href="#info-plots">Plots Studio</a>
+            <a class="info-nav-link" href="#info-altitude">Altitude Plot</a>
+            <a class="info-nav-link" href="#info-spacetrack">SpaceTrack</a>
+          </div>
+          <div class="info-nav-group">
+            <div class="info-nav-label">SDA Command</div>
+            <a class="info-nav-link" href="#info-sda">Vue d'ensemble SDA</a>
+            <a class="info-nav-link" href="#info-watchlists">Watchlists</a>
+            <a class="info-nav-link" href="#info-maneuvers-doc">Manœuvres (SACM)</a>
+            <a class="info-nav-link" href="#info-constellations-doc">Constellations</a>
+            <a class="info-nav-link" href="#info-screening-doc">Screening</a>
+            <a class="info-nav-link" href="#info-sitrep-doc">SITREP</a>
+          </div>
+          <div class="info-nav-group">
+            <div class="info-nav-label">Système</div>
+            <a class="info-nav-link" href="#info-sse">Connexion temps-réel</a>
+            <a class="info-nav-link" href="#info-cache">Stockage &amp; cache</a>
+            <a class="info-nav-link" href="#info-providers">Fournisseurs</a>
+          </div>
+        </nav>
+
+        <!-- Right content -->
+        <div class="info-content" id="info-content">
+
+          <!-- ── Vue d'ensemble ── -->
+          <section class="info-section" id="info-overview">
+            <h2 class="info-h2">Vue d'ensemble</h2>
+            <p class="info-p">ORBITAL est un tableau de bord opérationnel spatial en temps réel. Il agrège des données provenant de sources publiques (SpaceTrack, CelesTrak, NOAA, Launch Library 2, SOCRATES, gpsjam.org, UCS) et les présente sous une interface unifiée à destination des opérateurs et analystes spatiaux.</p>
+            <div class="info-card">
+              <div class="info-card-title">Ce que l'application affiche</div>
+              <ul class="info-list">
+                <li><strong>Satellites en vue</strong> — tous les satellites imageurs passant au-dessus de la position d'observation, calculés en temps réel par SGP4</li>
+                <li><strong>Météo spatiale</strong> — indice Kp, échelles NOAA R/S/G, historique 24h, prévisions 3 jours</li>
+                <li><strong>Lancements</strong> — prochains tirs mondiaux avec compte à rebours et timeline de mission</li>
+                <li><strong>Conjonctions</strong> — alertes de rapprochements orbitaux dangereux (distance minimale, probabilité de collision)</li>
+                <li><strong>GPS Jamming</strong> — zones mondiales de brouillage GPS (données quotidiennes ADS-B)</li>
+                <li><strong>Score OPS</strong> — indice de confiance composite sur la qualité et la fraîcheur des données</li>
+                <li><strong>SDA Command</strong> — module de surveillance avancée : watchlists, détection de manœuvres automatique (SACM), santé des constellations, screening de conjonctions, SITREP journalier</li>
+                <li><strong>Plots Studio</strong> — visualisation de l'historique TLE long terme (SMA, excentricité, inclinaison, RAAN) avec superposition des manœuvres détectées</li>
+              </ul>
+            </div>
+            <div class="info-card info-card-tip">
+              <div class="info-card-title">Démarrage rapide</div>
+              <ol class="info-list info-list-ordered">
+                <li>Configurer la position observateur dans <strong>⚙ Paramètres</strong> (latitude, longitude, altitude)</li>
+                <li>Optionnel : saisir les credentials SpaceTrack pour les CDM et TLEs officiels</li>
+                <li>Les données se chargent automatiquement — le ticker affiche la progression</li>
+                <li>Cliquer sur un satellite sur la carte pour voir ses détails et prochains passages</li>
+              </ol>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Architecture ── -->
+          <section class="info-section" id="info-arch">
+            <h2 class="info-h2">Architecture technique</h2>
+            <p class="info-p">L'application est structurée en un backend Node.js et un frontend Vanilla JS communiquant via API REST et SSE (Server-Sent Events). Le backend suit une architecture par injection de dépendances : <code>server.js</code> crée un objet <code>ctx</code> contenant <code>ctx.services.*</code>, <code>ctx.state</code> et <code>ctx.broadcastSSE()</code>, transmis à chaque module route via des fonctions factory.</p>
+            <div class="info-flow">
+              <div class="info-flow-box info-flow-backend">
+                <div class="info-flow-title">Backend — Node.js / Express 5</div>
+                <div class="info-flow-items">
+                  <span>Propagation SGP4 (satellite.js)</span>
+                  <span>Cache pré-gzippé (zlib niveau 4)</span>
+                  <span>19 services spécialisés</span>
+                  <span>API REST + push SSE</span>
+                </div>
+              </div>
+              <div class="info-flow-arrow">⟶</div>
+              <div class="info-flow-box info-flow-frontend">
+                <div class="info-flow-title">Frontend — Vanilla JS / Leaflet</div>
+                <div class="info-flow-items">
+                  <span>Connexion SSE persistante</span>
+                  <span>Carte Leaflet temps-réel</span>
+                  <span>20 modules UI</span>
+                  <span>3D Explorer (Three.js r128)</span>
+                </div>
+              </div>
+            </div>
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Service / Fichier</th><th>Rôle</th></tr></thead>
+                <tbody>
+                  <tr><td><code>server.js</code></td><td>Point d'entrée Express, création du contexte DI (<code>ctx</code>), middleware gzip, assets statiques</td></tr>
+                  <tr><td><code>backend/scheduler.js</code></td><td>Boucles périodiques (TLE 6h, météo 10min, lancements 15min, conjonctions 8h, SITREP 24h…)</td></tr>
+                  <tr><td><code>backend/services/tles.service.js</code></td><td>Catalogue TLE — fichiers locaux, SpaceTrack, CelesTrak. Pousse l'historique dans TleHistoryService, déclenche la détection manœuvres après chaque refresh</td></tr>
+                  <tr><td><code>backend/services/tle-history.service.js</code></td><td>Historique TLE par satellite : rolling 90j (<code>getRollingHistory</code> pour SACM) + cache compilé long terme (<code>getHistory</code> pour Plots Studio uniquement). Plafonné à 200 datasets compilés en mémoire</td></tr>
+                  <tr><td><code>backend/services/maneuver.service.js</code></td><td>Algorithme SACM — détection manœuvres par z-score sur Δ demi-grand axe. Filtre <code>isManoeuvrable()</code>, correction J2, planchers de bruit adaptatifs, profils comportementaux (routine/surveillance), suppression SSO</td></tr>
+                  <tr><td><code>backend/services/watchlist.service.js</code></td><td>Groupes de satellites nommés avec priorité (CRITICAL/HIGH/MEDIUM/LOW) — utilisés par maneuver.service pour les alertes watchlist</td></tr>
+                  <tr><td><code>backend/services/constellation.service.js</code></td><td>Santé des constellations : espacement RAAN (CV), % TLEs périmés, badge NOMINAL/DEGRADED/CRITICAL</td></tr>
+                  <tr><td><code>backend/services/sitrep.service.js</code></td><td>Rapport de situation journalier — agrège manœuvres, RPO, constellations, météo, lancements, screening</td></tr>
+                  <tr><td><code>backend/services/overflight.service.js</code></td><td>Calcul SGP4 des satellites visibles depuis l'observateur (toutes les 5 s)</td></tr>
+                  <tr><td><code>backend/services/conjunctions.service.js</code></td><td>Alertes conjonctions SOCRATES + SpaceTrack CDM (toutes les 8 h)</td></tr>
+                  <tr><td><code>backend/services/rpo.service.js</code></td><td>Suivi des opérations de rapprochement orbital (RPO) suspects</td></tr>
+                  <tr><td><code>backend/services/satcat.service.js</code></td><td>Catalogue CelesTrak SATCAT — enrichissement TLEs (pays, type d'objet, description)</td></tr>
+                  <tr><td><code>backend/services/weather.service.js</code></td><td>Météo spatiale NOAA SWPC — Kp, R/S/G, prévisions (toutes les 10 min)</td></tr>
+                  <tr><td><code>backend/services/launches.service.js</code></td><td>Lancements Launch Library 2 (toutes les 15 min)</td></tr>
+                  <tr><td><code>backend/services/export.service.js</code></td><td>Exports KML, OEM, CDM</td></tr>
+                  <tr><td><code>backend/services/fragmentation.service.js</code></td><td>Détection nuages de débris</td></tr>
+                  <tr><td><code>backend/services/confidence.service.js</code></td><td>Score de confiance OPS 0–100</td></tr>
+                  <tr><td><code>backend/routes/sda.routes.js</code></td><td>Toutes les routes SDA : watchlists, manœuvres, constellations, screening, SITREP, historique TLE, Plots Studio</td></tr>
+                  <tr><td><code>lib/orbital-utils.js</code></td><td><code>isManoeuvrable(sat)</code> — filtre débris/corps de fusée (~85 % du catalogue) à partir du type d'objet SATCAT, heuristiques de nom et excentricité</td></tr>
+                  <tr><td><code>config.json</code></td><td>Position observateur, intervalles de rafraîchissement, profils comportementaux manœuvres (routinePatterns, surveillancePatterns)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Raccourcis ── -->
+          <section class="info-section" id="info-shortcuts">
+            <h2 class="info-h2">Raccourcis clavier</h2>
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Touche</th><th>Action</th></tr></thead>
+                <tbody>
+                  <tr><td><kbd>Échap</kbd></td><td>Ferme le panneau ou modal ouvert (priorité décroissante : 3D → UCS/TLE → Paramètres / Confiance / Lancement → GPSJAM → Détail satellite). Un seul appui ferme l'élément le plus haut dans la hiérarchie.</td></tr>
+                  <tr><td><kbd>C</kbd></td><td>Afficher / masquer les contrôles de carte (boutons couches + styles). L'état est mémorisé dans <code>localStorage</code>. Désactivé si le curseur est dans un champ texte.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Barre de statut ── -->
+          <section class="info-section" id="info-statusbar">
+            <h2 class="info-h2">Barre de statut</h2>
+            <p class="info-p">La barre fixée en haut regroupe l'horloge, les indicateurs météo spatiale, l'état des fournisseurs, et les raccourcis vers les outils principaux.</p>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Zone gauche</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Élément</th><th>Description</th></tr></thead>
+                  <tbody>
+                    <tr><td>⬡ ORBITAL</td><td>Logo de l'application</td></tr>
+                    <tr><td>Horloge UTC</td><td>Heure UTC courante, mise à jour chaque seconde côté frontend</td></tr>
+                    <tr><td>Point <span class="info-dot info-dot-ok"></span> / <span class="info-dot info-dot-critical"></span></td><td>Indicateur de connexion SSE temps-réel. Vert = flux actif, Rouge = déconnecté (reconnexion automatique en back-off exponentiel, max 30 s)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Zone centrale — Météo spatiale</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Badge</th><th>Signification</th><th>Seuil d'alerte</th></tr></thead>
+                  <tbody>
+                    <tr><td><span class="info-badge">Kp —</span></td><td><strong>Indice géomagnétique planétaire</strong> (0–9). Mesure l'activité géomagnétique globale</td><td>Kp ≥ 5 = tempête active</td></tr>
+                    <tr><td><span class="info-badge info-badge-r">R0–R5</span></td><td><strong>Radio Blackout</strong> — perturbations radio HF causées par les éruptions solaires (rayons X)</td><td>R3+ = interruptions HF majeures possibles</td></tr>
+                    <tr><td><span class="info-badge info-badge-s">S0–S5</span></td><td><strong>Solar Radiation Storm</strong> — flux de particules énergétiques (protons, électrons)</td><td>S1+ = risque pour orbites polaires</td></tr>
+                    <tr><td><span class="info-badge info-badge-g">G0–G5</span></td><td><strong>Geomagnetic Storm</strong> — tempête géomagnétique, impact sur orientation satellites et grilles électriques</td><td>G4-G5 = pannes systèmes possibles</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Indicateurs fournisseurs</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Badge</th><th>Fournisseur</th><th>Données</th><th>Compte requis</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>ST</code></td><td>Space-Track.org</td><td>TLEs officiels complets, CDM (Conjunction Data Messages)</td><td>Oui — gratuit</td></tr>
+                    <tr><td><code>CT</code></td><td>CelesTrak</td><td>Catalogue orbital public, TLEs supplémentaires, SATCAT</td><td>Non</td></tr>
+                    <tr><td><code>WX</code></td><td>NOAA SWPC</td><td>Météo spatiale temps réel (Kp, R/S/G, prévisions)</td><td>Non</td></tr>
+                    <tr><td><code>LL2</code></td><td>Launch Library 2</td><td>Base mondiale des lancements (The Space Devs)</td><td>Non</td></tr>
+                    <tr><td><code>CJ</code></td><td>SOCRATES / CDM</td><td>Alertes de conjonctions orbitales (CSSI)</td><td>Non (SOCRATES) / Oui (CDM)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="info-note">Couleur des badges fournisseurs : <span style="color:var(--ok)">●</span> vert = données récentes, <span style="color:var(--warn)">●</span> orange = données partielles ou légèrement périmées, <span style="color:var(--critical)">●</span> rouge = erreur ou indisponible, gris = jamais contacté.</p>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Boutons d'action</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Bouton</th><th>Action</th></tr></thead>
+                  <tbody>
+                    <tr><td>🌐 3D</td><td>Ouvre le visualiseur orbital 3D éducatif (Three.js) — peut aussi être lancé depuis le détail satellite avec synchronisation UTC</td></tr>
+                    <tr><td>📊 UCS</td><td>Ouvre le catalogue UCS — 7 500+ satellites classifiés par type, usage, pays</td></tr>
+                    <tr><td>🛰 TLE</td><td>Ouvre le catalogue TLE — liste complète avec filtres, stats, rafraîchissement</td></tr>
+                    <tr><td>ℹ Info</td><td>Cette documentation</td></tr>
+                    <tr><td>⚙</td><td>Paramètres — credentials SpaceTrack + position observateur</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Ticker ── -->
+          <section class="info-section" id="info-ticker">
+            <h2 class="info-h2">Ticker d'alertes</h2>
+            <p class="info-p">La banderole défilante sous la barre de statut affiche en continu les événements opérationnels récents : chargements de données, alertes météo spatiale, mises à jour TLE, erreurs fournisseurs, passages de satellites notables, etc.</p>
+            <p class="info-p">Ces événements sont générés par le backend à chaque changement d'état significatif et transmis en temps réel via SSE. Ils sont également consultables en détail dans le <strong>Journal OPS</strong> du panneau latéral, où ils sont conservés (jusqu'à 800 entrées, persistées sur disque).</p>
+            <p class="info-note">Une déduplication sur 2 minutes évite les doublons pour les événements récurrents (ex: mise à jour overhead toutes les 5 min).</p>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Panneau latéral ── -->
+          <section class="info-section" id="info-sidebar">
+            <h2 class="info-h2">Panneau latéral</h2>
+            <p class="info-p">Le panneau gauche contient six sections repliables indépendamment. Cliquer sur l'en-tête d'une section la replie ou la déplie. Sur mobile, un bouton ☰ fait apparaître/disparaître tout le panneau.</p>
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Panneau</th><th>Description</th><th>Fréquence de mise à jour</th></tr></thead>
+                <tbody>
+                  <tr><td>📊 INDICE OPS</td><td>Score de confiance composite 0–100 avec barres de progression par catégorie. Cliquer ouvre le détail complet.</td><td>Toutes les 5 s (via snapshot SSE)</td></tr>
+                  <tr><td>🛰 OVERHEAD</td><td>Liste des satellites imageurs visibles depuis l'observateur avec élévation, azimut et type. Cliquer sur un satellite ouvre son panneau de détail.</td><td>Toutes les ~9 s (1 rendu sur 3 poussées SSE)</td></tr>
+                  <tr><td>🌤 MÉTÉO SPATIALE</td><td>Kp courant avec barre de niveau, échelles R/S/G colorées, mini-graphe Kp 24h, prévisions 3 jours</td><td>Toutes les 10 min</td></tr>
+                  <tr><td>🚀 LANCEMENTS</td><td>Prochains lancements mondiaux avec compte à rebours. Un bandeau orange apparaît en haut du panneau pour les lancements dans les ±3h. Cliquer ouvre la modal détaillée.</td><td>Toutes les 15 min</td></tr>
+                  <tr><td>⚠ CONJONCTIONS</td><td>Alertes de rapprochements orbitaux avec distance minimale (Miss Distance), probabilité de collision (Pc) et heure TCA</td><td>Toutes les 8 h</td></tr>
+                  <tr><td>📋 JOURNAL OPS</td><td>Historique chronologique des événements système en temps réel (chargements, erreurs, alertes). Persisté sur disque, 800 entrées max.</td><td>Temps réel (événements SSE)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Carte ── -->
+          <section class="info-section" id="info-map">
+            <h2 class="info-h2">Carte interactive</h2>
+            <p class="info-p">La carte principale utilise <strong>Leaflet.js</strong> avec plusieurs couches superposables. Elle affiche en temps réel les satellites projetés sur la surface terrestre (sub-satellite point).</p>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Couches disponibles (boutons en haut à gauche)</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Couche</th><th>Description</th><th>Défaut</th></tr></thead>
+                  <tbody>
+                    <tr><td>🛰 Sats</td><td>Points des satellites en vue colorés par classification de risque. Cliquer sur un point ouvre le panneau de détail.</td><td>✓ Actif</td></tr>
+                    <tr><td>⊙ Élévation</td><td>Trois anneaux concentriques depuis l'observateur correspondant aux élévations 10°, 30° et 60°. Plus le satellite est proche du centre, plus il est haut dans le ciel.</td><td>✓ Actif</td></tr>
+                    <tr><td>🚀 Corridors</td><td>Corridors de trajectoire des prochains lancements (si données disponibles)</td><td>✗ Inactif</td></tr>
+                    <tr><td>📡 GPSJAM</td><td>Carte thermique du brouillage GPS mondiale (données quotidiennes). Affiche un panneau de contrôle pour choisir la date.</td><td>✗ Inactif</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Codage couleur des satellites</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Couleur</th><th>Catégorie</th><th>Critères (issus UCS + SATCAT)</th></tr></thead>
+                  <tbody>
+                    <tr><td><span class="info-dot info-dot-critical"></span> Rouge vif</td><td>CRITICAL</td><td>Classe utilisateur MIL ou GOV, ou type sensor ELINT / SIGINT / RECON</td></tr>
+                    <tr><td><span class="info-dot info-dot-watch"></span> Orange</td><td>WATCH</td><td>Type sensor SAR (radar synthétique) — imagerie tous temps, surveillance maritime</td></tr>
+                    <tr><td><span class="info-dot info-dot-routine"></span> Gris-bleu</td><td>ROUTINE</td><td>Commercial, comm, météo, navigation, optique civile (OPT, COMM, NAV, MET…)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="info-note">La classification est issue de la base UCS (authoritative) et du catalogue SATCAT (CelesTrak) pour les satellites non référencés dans UCS. Si aucune source ne permet de classifier le satellite, il est affiché en ROUTINE par défaut.</p>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Styles de fond de carte</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Style</th><th>Fournisseur de tuiles</th></tr></thead>
+                  <tbody>
+                    <tr><td>🌑 Dark</td><td>CartoDB Positron Dark Matter — fond sombre, idéal pour lecture nocturne</td></tr>
+                    <tr><td>🛰 Satellite</td><td>Esri World Imagery — imagerie satellite haute résolution</td></tr>
+                    <tr><td>🌍 Hybride</td><td>Esri World Imagery + étiquettes toponymiques</td></tr>
+                    <tr><td>🗺 OSM</td><td>OpenStreetMap standard</td></tr>
+                    <tr><td>⛰ Terrain</td><td>Esri World Terrain — carte topographique avec relief</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Panneau de contrôle carte</h3>
+              <p class="info-p">Le bouton <strong>◀ Contrôles</strong> (haut gauche) affiche / masque tous les boutons de couche et de style. L'état est mémorisé dans <code>localStorage</code>. Raccourci clavier : <kbd>C</kbd>. Le panneau est positionné à gauche pour ne pas interférer avec le panneau de détail satellite qui s'ouvre à droite.</p>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Détail satellite ── -->
+          <section class="info-section" id="info-detail">
+            <h2 class="info-h2">Panneau de détail satellite</h2>
+            <p class="info-p">Apparaît glissant depuis la droite lorsque vous cliquez sur un satellite dans la carte ou dans la liste Overhead. Il se ferme avec ✕ ou <kbd>Échap</kbd>.</p>
+            <ul class="info-list">
+              <li><strong>Nom et NORAD ID</strong> — identifiant officiel US Space Surveillance Network</li>
+              <li><strong>Type sensor</strong> — ELINT, SAR, OPT, COMM, NAV, MET… (classification UCS)</li>
+              <li><strong>Classe utilisateur</strong> — MIL (militaire), GOV (gouvernemental), COM (commercial), CIV (civil)</li>
+              <li><strong>Pays d'opérateur et opérateur</strong> — issus de la base UCS ou du catalogue SATCAT</li>
+              <li><strong>Position instantanée</strong> — élévation et azimut depuis l'observateur, distance au sol en km</li>
+              <li><strong>Âge du TLE</strong> — fraîcheur des éléments orbitaux. Au-delà de 48h le TLE est considéré périmé (SGP4 moins précis)</li>
+              <li><strong>Prochains passages</strong> — calculés sur 24h depuis l'observateur (heure AOS, heure LOS, élévation max)</li>
+              <li>Bouton <strong>Voir en 3D</strong> — ouvre l'Orbital Explorer avec synchronisation temporelle UTC et import automatique du TLE</li>
+            </ul>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Overhead ── -->
+          <section class="info-section" id="info-overhead">
+            <h2 class="info-h2">Données — Satellites Overhead</h2>
+            <div class="info-card">
+              <div class="info-card-title">Méthode de calcul</div>
+              <p class="info-p">L'algorithme <strong>SGP4</strong> (Simplified General Perturbations 4) est appliqué à chaque TLE du catalogue pour propager l'orbite à l'instant courant. La position ECI (Earth-Centered Inertial) résultante est convertie en coordonnées horizon (élévation, azimut) depuis le point d'observation configuré.</p>
+              <p class="info-p">Un satellite est inclus dans la liste Overhead si son <strong>élévation ≥ 5°</strong> et sa <strong>distance au sol ≤ 2 000 km</strong> (paramètres modifiables dans <code>config.json</code>).</p>
+            </div>
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Paramètre</th><th>Valeur par défaut</th><th>Configurable dans</th></tr></thead>
+                <tbody>
+                  <tr><td>Fréquence de calcul SGP4</td><td>Toutes les 5 s</td><td><code>config.json → timings.overheadRefreshMs</code></td></tr>
+                  <tr><td>Fréquence push SSE vers clients</td><td>Toutes les 3 s</td><td>Non (optimisation réseau fixe)</td></tr>
+                  <tr><td>Mise à jour carte</td><td>À chaque push SSE (3 s)</td><td>—</td></tr>
+                  <tr><td>Mise à jour liste sidebar</td><td>1 rendu sur 3 (≈9 s)</td><td>—</td></tr>
+                  <tr><td>Élévation minimale</td><td>5°</td><td><code>config.json → visibility.minElevationDeg</code></td></tr>
+                  <tr><td>Distance sol maximale</td><td>2 000 km</td><td><code>config.json → visibility.maxGroundDistKm</code></td></tr>
+                  <tr><td>Source des orbites</td><td>TLEs locaux + SpaceTrack (optionnel)</td><td>—</td></tr>
+                  <tr><td>Automatique</td><td>Oui — permanent côté serveur</td><td>—</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="info-note">La liste sidebar n'est rendue qu'une fois sur trois pour économiser les mises à jour DOM. La carte reçoit chaque push SSE (3 s) pour rester visuellement fluide.</p>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Météo ── -->
+          <section class="info-section" id="info-weather">
+            <h2 class="info-h2">Données — Météo spatiale</h2>
+            <div class="info-card">
+              <div class="info-card-title">Source : NOAA Space Weather Prediction Center (SWPC)</div>
+              <p class="info-p">Agence fédérale américaine, données publiques sans authentification. URL de base : <code>services.swpc.noaa.gov</code></p>
+            </div>
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Donnée</th><th>Endpoint NOAA</th><th>Description</th></tr></thead>
+                <tbody>
+                  <tr><td>Kp courant</td><td>planetary_k_index_1m.json</td><td>Indice K planétaire sur la dernière mesure disponible (mise à jour NOAA toutes les 15 min)</td></tr>
+                  <tr><td>Historique Kp 24h</td><td>planetary_k_index_1m.json</td><td>Série temporelle affichée dans le mini-graphe du panneau météo</td></tr>
+                  <tr><td>Échelles R/S/G</td><td>noaa-scales.json</td><td>Niveaux actuels des trois échelles (0–5 chacune)</td></tr>
+                  <tr><td>Prévisions 3 jours</td><td>3-day-forecast.json</td><td>Probabilités de tempête géomagnétique pour J, J+1, J+2</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Paramètre</th><th>Valeur</th></tr></thead>
+                <tbody>
+                  <tr><td>Rafraîchissement automatique</td><td>Toutes les 10 min</td></tr>
+                  <tr><td>Configurable dans</td><td><code>config.json → timings.spaceWeatherRefreshMs</code></td></tr>
+                  <tr><td>Rafraîchissement manuel</td><td><code>POST /api/refresh/weather</code></td></tr>
+                  <tr><td>Cache navigateur</td><td>60 s (Cache-Control: public, max-age=60)</td></tr>
+                  <tr><td>Compte requis</td><td>Non — API publique gratuite</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Lancements ── -->
+          <section class="info-section" id="info-launches">
+            <h2 class="info-h2">Données — Lancements</h2>
+            <div class="info-card">
+              <div class="info-card-title">Source : Launch Library 2 (The Space Devs)</div>
+              <p class="info-p">Base de données mondiale de tous les lancements spatiaux passés, en cours et à venir. API REST publique à <code>ll.thespacedevs.com/2.3.0</code> — sans authentification pour l'usage public (limite de taux appliquée).</p>
+            </div>
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Paramètre</th><th>Valeur</th></tr></thead>
+                <tbody>
+                  <tr><td>Rafraîchissement automatique</td><td>Toutes les 15 min</td></tr>
+                  <tr><td>Configurable dans</td><td><code>config.json → timings.launchesRefreshMs</code></td></tr>
+                  <tr><td>Horizon temporel</td><td>Prochains lancements + 48h passées</td></tr>
+                  <tr><td>Rafraîchissement manuel</td><td><code>POST /api/refresh/launches</code></td></tr>
+                  <tr><td>Cache navigateur</td><td>120 s (Cache-Control: public, max-age=120)</td></tr>
+                  <tr><td>Compte requis</td><td>Non</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="info-p">Un <strong>bandeau de lancement actif</strong> (orange, en haut du panneau latéral) apparaît automatiquement dans les ±3 heures autour de l'heure NET (Not Earlier Than). Cliquer sur n'importe quel lancement ouvre une modal avec timeline de mission, webcast (si disponible), et bouton "Voir sur la carte".</p>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Conjonctions ── -->
+          <section class="info-section" id="info-conjunctions">
+            <h2 class="info-h2">Données — Conjonctions</h2>
+            <div class="info-card">
+              <div class="info-card-title">Sources</div>
+              <p class="info-p"><strong>SOCRATES</strong> (Center for Space Standards &amp; Innovation / CelesTrak) — table publique de conjonctions sans authentification. Scraping automatique des alertes les plus significatives.</p>
+              <p class="info-p"><strong>SpaceTrack CDM</strong> (Conjunction Data Messages) — données officielles de l'US Space Force / 18th Space Control Squadron. Nécessite des credentials SpaceTrack. Les CDM incluent des probabilités de collision calculées par le DoD.</p>
+            </div>
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Paramètre</th><th>Valeur</th></tr></thead>
+                <tbody>
+                  <tr><td>Rafraîchissement automatique</td><td>Toutes les 8 h</td></tr>
+                  <tr><td>Configurable dans</td><td><code>config.json → timings.conjunctionRefreshMs</code></td></tr>
+                  <tr><td>Rafraîchissement manuel</td><td><code>POST /api/refresh/conjunctions</code></td></tr>
+                  <tr><td>Cache navigateur</td><td>300 s (Cache-Control: public, max-age=300)</td></tr>
+                  <tr><td>SpaceTrack requis pour CDM</td><td>Oui — sans credentials, seul SOCRATES est actif</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="info-p">Chaque alerte affiche : les deux objets (NORAD ID + nom), la <strong>distance minimale</strong> (Miss Distance), la <strong>probabilité de collision</strong> (Pc), et l'heure de rapprochement maximal (TCA — Time of Closest Approach).</p>
+            <p class="info-note">Une probabilité de collision supérieure à <strong>1/10 000 (0,01%)</strong> est généralement considérée comme déclenchant une évaluation de manœuvre d'évitement par les opérateurs.</p>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── TLEs ── -->
+          <section class="info-section" id="info-tles">
+            <h2 class="info-h2">Données — TLEs (Two-Line Elements)</h2>
+            <div class="info-card">
+              <div class="info-card-title">Qu'est-ce qu'un TLE ?</div>
+              <p class="info-p">Un TLE (Two-Line Element Set) est un format standardisé à deux lignes de 69 caractères décrivant les éléments orbitaux d'un satellite à un instant précis appelé l'<strong>époque</strong>. Il encode : inclinaison, RAAN, excentricité, argument du périgée, anomalie moyenne, mouvement moyen (révolutions/jour) et coefficients de traînée atmosphérique.</p>
+              <p class="info-p">L'algorithme SGP4 utilise ces éléments pour propager l'orbite et calculer la position du satellite à n'importe quel moment. La précision se dégrade avec l'âge : un TLE de &gt;48h est considéré périmé.</p>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Sources de TLEs (priorité décroissante)</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Source</th><th>Qualité</th><th>Chargement</th></tr></thead>
+                  <tbody>
+                    <tr><td>SpaceTrack.org</td><td>Officiel USSF — le plus complet et fiable. Inclut débris, fragmentations, objets réservés.</td><td><strong>Manuel uniquement</strong> — bouton "Refresh TLEs" dans le catalogue TLE ou <code>POST /api/tles/refresh</code>. Requiert credentials.</td></tr>
+                    <tr><td>CelesTrak Supplemental Stable</td><td>Opérateurs commerciaux (haute précision — fournis par les opérateurs eux-mêmes)</td><td>Automatique au démarrage depuis les fichiers locaux <code>TLE/TEMP_*</code></td></tr>
+                    <tr><td>CelesTrak Supplemental</td><td>Données récentes CelesTrak</td><td>Automatique au démarrage</td></tr>
+                    <tr><td>SpaceBook, AIUB, MacCant</td><td>Sources complémentaires indépendantes</td><td>Automatique si fichiers présents</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Stratégie de chargement</h3>
+              <ol class="info-list info-list-ordered">
+                <li><strong>Démarrage instantané</strong> : lecture du cache disque <code>data/cache/imaging_tles.json</code> si disponible (toute fraîcheur)</li>
+                <li><strong>Si cache absent ou &gt;24h</strong> : lecture de tous les fichiers <code>TLE/TEMP_*_latest_TLE_for_all.txt</code> du répertoire local, déduplication par NORAD ID (époque la plus récente gagne)</li>
+                <li><strong>Merge SpaceTrack additif</strong> : les TLEs SpaceTrack s'ajoutent et mettent à jour sans effacer les données enrichies existantes (métadonnées UCS/SATCAT préservées)</li>
+                <li><strong>Enrichissement</strong> : après chaque chargement, les TLEs sont enrichis depuis le catalogue SATCAT (pays, type) et la base UCS (sensor, userClass, purpose)</li>
+              </ol>
+            </div>
+
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Paramètre</th><th>Valeur</th></tr></thead>
+                <tbody>
+                  <tr><td>Cache disque</td><td><code>data/cache/imaging_tles.json</code></td></tr>
+                  <tr><td>Validité du cache disque</td><td>24 h (rechargement local automatique après)</td></tr>
+                  <tr><td>Rechargement local automatique</td><td>Toutes les 6 h (<code>config.json → timings.imagingTleRefreshMs</code>)</td></tr>
+                  <tr><td>Rafraîchissement SpaceTrack</td><td><strong>Manuel uniquement</strong> — jamais déclenché automatiquement (respect quota)</td></tr>
+                  <tr><td>TLE "périmé"</td><td>Âge époque &gt; 48h — signalé en orange/rouge dans le catalogue</td></tr>
+                  <tr><td>Lignes TLE brutes dans catalog bulk</td><td>Non incluses (trop lourdes) — récupérées à la demande via <code>GET /api/tles/:satnum</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── UCS ── -->
+          <section class="info-section" id="info-ucs">
+            <h2 class="info-h2">Données — Base UCS</h2>
+            <div class="info-card">
+              <div class="info-card-title">Source : UCS Satellite Database (Union of Concerned Scientists)</div>
+              <p class="info-p">Base de données publique et gratuite recensant ~7 500 satellites avec des métadonnées détaillées : pays d'opérateur, usage, type de capteur, opérateur, contractant, site de lancement, date de lancement, COSPAR ID, type d'orbite. Mise à jour environ une fois par an par l'UCS.</p>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Classification automatique des capteurs</h3>
+              <p class="info-p">Le backend analyse les champs <em>Purpose</em> et <em>Detailed Purpose</em> de la base UCS pour attribuer automatiquement un type de capteur à chaque satellite (priorité décroissante) :</p>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Code</th><th>Type</th><th>Description</th><th>Priorité</th></tr></thead>
+                  <tbody>
+                    <tr><td><span class="info-type-chip" data-tc="critical">ELINT</span></td><td>Electronic Intelligence</td><td>Interception de signaux électroniques</td><td>1 (plus haute)</td></tr>
+                    <tr><td><span class="info-type-chip" data-tc="critical">SIGINT</span></td><td>Signals Intelligence</td><td>Renseignement d'origine électromagnétique</td><td>2</td></tr>
+                    <tr><td><span class="info-type-chip" data-tc="critical">RECON</span></td><td>Reconnaissance</td><td>Surveillance, alerte précoce, connaissance situationnelle</td><td>3</td></tr>
+                    <tr><td><span class="info-type-chip" data-tc="watch">SAR</span></td><td>Synthetic Aperture Radar</td><td>Imagerie radar tous temps, surveillance maritime</td><td>4</td></tr>
+                    <tr><td><span class="info-type-chip" data-tc="met">MET</span></td><td>Meteorological</td><td>Météorologie, climatologie, sciences de la Terre</td><td>5</td></tr>
+                    <tr><td><span class="info-type-chip" data-tc="opt">OPT</span></td><td>Optical / EO</td><td>Imagerie optique, multispectrale, hyperspectrale, infrarouge</td><td>6</td></tr>
+                    <tr><td><span class="info-type-chip" data-tc="nav">NAV</span></td><td>Navigation</td><td>GPS, Galileo, GLONASS, BeiDou, positionnement</td><td>7</td></tr>
+                    <tr><td><span class="info-type-chip" data-tc="comm">COMM</span></td><td>Communications</td><td>Télécoms, internet, relay de données, IoT, radio amateur</td><td>8</td></tr>
+                    <tr><td><span class="info-type-chip" data-tc="unk">UNK</span></td><td>Unknown</td><td>Non classifiable avec les données disponibles</td><td>9 (plus basse)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Paramètre</th><th>Valeur</th></tr></thead>
+                <tbody>
+                  <tr><td>Chargement automatique</td><td>Au démarrage — depuis le cache disque si &lt;7 jours, sinon re-téléchargement</td></tr>
+                  <tr><td>Cache disque</td><td><code>data/cache/ucs.json</code> — validité 7 jours</td></tr>
+                  <tr><td>Rafraîchissement manuel</td><td><code>POST /api/ucs/refresh</code></td></tr>
+                  <tr><td>Compte requis</td><td>Non — base publique gratuite</td></tr>
+                  <tr><td>Champs lourds (COSPAR, contractant…)</td><td>Non inclus dans le catalogue bulk — récupérés à la demande via <code>GET /api/ucs/:norad</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── GPS Jamming ── -->
+          <section class="info-section" id="info-gpsjam">
+            <h2 class="info-h2">Données — GPS Jamming</h2>
+            <div class="info-card">
+              <div class="info-card-title">Source : gpsjam.org</div>
+              <p class="info-p">Agrégation de rapports <strong>ADS-B</strong> (Automatic Dependent Surveillance–Broadcast, aviation commerciale) pour détecter les zones de brouillage GPS. Les avions rapportent des dégradations ou pertes de précision GPS, permettant de cartographier les zones de brouillage actif.</p>
+            </div>
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Paramètre</th><th>Valeur</th></tr></thead>
+                <tbody>
+                  <tr><td>Chargement automatique au démarrage</td><td>Oui — charge la date du jour si non en cache</td></tr>
+                  <tr><td>Fréquence de mise à jour auto</td><td>Toutes les 6 h (<code>config.json → timings.gpsJamRefreshMs</code>)</td></tr>
+                  <tr><td>Fetch manuel d'une date spécifique</td><td>Panneau GPSJAM → champ date → bouton ↓ Fetch</td></tr>
+                  <tr><td>Dates en cache</td><td>Plusieurs dates stockables (sélecteur déroulant). Fichiers JSON par date dans <code>data/cache/gpsjam/</code></td></tr>
+                  <tr><td>Format des données</td><td>Grille mondiale hexagonale H3 avec indice d'interférence</td></tr>
+                  <tr><td>Compte requis</td><td>Non</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="info-note">Le brouillage visible ne provient <strong>que</strong> de rapports aviation ADS-B. Les zones sans trafic aérien (océans isolés, zones polaires) peuvent avoir du brouillage non détecté. Des faux positifs sont possibles (pannes GPS isolées non liées au brouillage).</p>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Indice OPS ── -->
+          <section class="info-section" id="info-ops">
+            <h2 class="info-h2">Indice de confiance OPS</h2>
+            <p class="info-p">Score composite de <strong>0 à 100</strong> calculé par le backend (<code>backend/11-confidence.js</code>) mesurant la qualité globale des données disponibles dans le tableau de bord. Il est recalculé à chaque snapshot (toutes les 5 s).</p>
+
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Catégorie</th><th>Pondération</th><th>Ce qui est évalué</th></tr></thead>
+                <tbody>
+                  <tr><td>ORBITAL</td><td>~30%</td><td>Nombre de TLEs disponibles, âge moyen des époques, pourcentage de TLEs périmés (&gt;48h), fraîcheur du dernier chargement</td></tr>
+                  <tr><td>LANCEMENT</td><td>~25%</td><td>Disponibilité des données LL2, fraîcheur (âge depuis dernier chargement réussi)</td></tr>
+                  <tr><td>CONJONCTION</td><td>~25%</td><td>Disponibilité des alertes SOCRATES/CDM, fraîcheur, présence de données CDM officielles</td></tr>
+                  <tr><td>FOURNISSEURS</td><td>~20%</td><td>Santé agrégée de tous les fournisseurs (ST, CT, WX, LL2, CJ) — pénalité pour chaque fournisseur en erreur</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Grade</th><th>Score</th><th>Interprétation</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="info-grade info-grade-a">A</span></td><td>90–100</td><td>Toutes les sources opérationnelles, données fraîches — tableau de bord pleinement fiable</td></tr>
+                  <tr><td><span class="info-grade info-grade-b">B</span></td><td>75–89</td><td>La plupart des sources disponibles, quelques données légèrement périmées</td></tr>
+                  <tr><td><span class="info-grade info-grade-c">C</span></td><td>55–74</td><td>Sources partiellement disponibles ou données périmées — fiabilité dégradée</td></tr>
+                  <tr><td><span class="info-grade info-grade-d">D</span></td><td>35–54</td><td>Données incomplètes ou plusieurs fournisseurs en erreur — à utiliser avec précaution</td></tr>
+                  <tr><td><span class="info-grade info-grade-f">F</span></td><td>0–34</td><td>Données insuffisantes — le tableau de bord ne peut pas être considéré fiable</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Catalogue TLE ── -->
+          <section class="info-section" id="info-tlecatalog">
+            <h2 class="info-h2">Outil — Catalogue TLE</h2>
+            <p class="info-p">Accessible via <strong>🛰 TLE</strong> dans la barre de statut. Affiche l'intégralité des TLEs chargés en mémoire avec fonctions de filtrage, tri, recherche et mise à jour.</p>
+            <ul class="info-list">
+              <li><strong>Filtres par type sensor</strong> : chips cliquables ELINT, SAR, OPT, COMM, MET, NAV, RECON, UNK</li>
+              <li><strong>Tri multi-colonnes</strong> : par nom, NORAD ID, type, pays, âge TLE (fraîcheur de l'époque)</li>
+              <li><strong>Recherche texte</strong> : par nom de satellite ou NORAD ID (correspondance partielle)</li>
+              <li><strong>Statistiques</strong> : barre de répartition par type, nombre total, nombre de TLEs périmés, horodatage du dernier chargement</li>
+              <li><strong>Rafraîchissement SpaceTrack</strong> : bouton en en-tête — merge additif SpaceTrack + local (requiert credentials configurés)</li>
+              <li><strong>Fetch NORAD individuel</strong> : récupère un TLE précis depuis SpaceTrack par son NORAD ID</li>
+              <li><strong>Détail satellite</strong> : cliquer une ligne affiche les lignes TLE brutes (line1, line2) + bouton "Voir en 3D"</li>
+            </ul>
+            <p class="info-note">Le catalogue charge les données via <code>GET /api/tles/catalog</code> — réponse pré-gzippée et mise en cache côté serveur, servie sans calcul à chaque requête. Les lignes TLE brutes (line1/line2) ne sont chargées qu'à la demande (clic sur un satellite) via <code>GET /api/tles/:satnum</code>.</p>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Catalogue UCS ── -->
+          <section class="info-section" id="info-ucscatalog">
+            <h2 class="info-h2">Outil — Catalogue UCS</h2>
+            <p class="info-p">Accessible via <strong>📊 UCS</strong> dans la barre de statut. Permet de parcourir la base UCS de ~7 500 satellites avec filtres avancés et détail par satellite.</p>
+            <ul class="info-list">
+              <li><strong>Filtres combinables</strong> : type sensor (ELINT, SAR…), classe utilisateur (MIL, GOV, COM…), pays d'opérateur, classe orbitale (LEO, GEO, MEO…)</li>
+              <li><strong>Détail à la demande</strong> : les champs lourds (COSPAR, contractant, site de lancement, commentaires techniques) sont chargés au clic depuis <code>GET /api/ucs/:norad</code>, sans alourdir le chargement initial</li>
+              <li><strong>Corrélation TLE</strong> : les satellites présents dans le catalogue TLE sont identifiés visuellement</li>
+            </ul>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── 3D Explorer ── -->
+          <section class="info-section" id="info-3d">
+            <h2 class="info-h2">Outil — 3D Orbital Mechanics Explorer</h2>
+            <p class="info-p">Accessible via <strong>🌐 3D</strong> ou le bouton "Voir en 3D" dans le détail satellite. Application éducative indépendante basée sur <strong>Three.js r128</strong>, intégrée dans un iframe (ou ouvrable dans un nouvel onglet).</p>
+            <div class="info-subsection">
+              <h3 class="info-h3">Fonctionnalités</h3>
+              <ul class="info-list">
+                <li>Visualisation 3D interactive des <strong>6 éléments orbitaux de Kepler</strong> via sliders en temps réel (demi-grand axe, excentricité, inclinaison, RAAN, argument du périgée, anomalie moyenne)</li>
+                <li><strong>Préréglages d'orbites</strong> : LEO, GEO, Molniya, SSO, ISS, HEO, MEO</li>
+                <li><strong>Perturbation J₂</strong> : simulation de la précession du nœud ascendant due à l'aplatissement terrestre</li>
+                <li><strong>Simulation SSO</strong> (Sun-Synchronous) accélérée : 1 seconde réelle = 1 jour simulé, visualisation de la synchronisation RAAN/Soleil</li>
+                <li><strong>Mode comparaison</strong> : deux orbites côte à côte avec paramètres indépendants</li>
+                <li><strong>Tracé de sol</strong> (Ground Track) : projection 2D de la trajectoire sur carte équirectangulaire</li>
+                <li><strong>Import TLE</strong> : coller un TLE pour afficher l'orbite réelle d'un satellite</li>
+                <li><strong>Transfert de Hohmann</strong> : calcul interactif des ΔV avec ellipse de transfert animée</li>
+                <li><strong>Stations au sol</strong> : ajout de stations avec calcul des fenêtres AOS/LOS</li>
+                <li><strong>Propagation SGP4</strong> active si TLE importé (badge vert "SGP4" visible)</li>
+                <li><strong>Valeurs dérivées</strong> en temps réel : période, altitudes apogée/périgée, vitesses, énergie orbitale</li>
+                <li><strong>Détecteur d'éclipse</strong> : arc rouge sur l'orbite dans l'ombre terrestre</li>
+              </ul>
+            </div>
+            <p class="info-note">Lorsqu'ouvert via "Voir en 3D" depuis un panneau de détail satellite, l'Explorer reçoit le NORAD ID et synchronise automatiquement l'heure de simulation sur l'UTC courant pour afficher le satellite à sa position réelle.</p>
+            <p class="info-note">L'iframe est chargé à la demande et déchargé à la fermeture pour libérer la mémoire WebGL (Three.js).</p>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── SpaceTrack ── -->
+          <section class="info-section" id="info-spacetrack">
+            <h2 class="info-h2">SpaceTrack — Configuration &amp; Credentials</h2>
+            <p class="info-p">SpaceTrack.org est le portail officiel de l'<strong>US Space Force</strong> (18th Space Control Squadron) pour la distribution des données de catalogue orbital. L'inscription est <strong>gratuite</strong> sur <a href="https://www.space-track.org" target="_blank" class="info-link">space-track.org ↗</a>.</p>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Ce que débloque SpaceTrack</h3>
+              <ul class="info-list">
+                <li><strong>TLEs officiels complets</strong> — catalogue complet incluant débris, fragmentations, objets à usage restreint et objets sans désignation publique</li>
+                <li><strong>CDM (Conjunction Data Messages)</strong> — alertes officielles avec probabilité de collision calculée par les modèles DoD</li>
+                <li><strong>TLEs plus précis</strong> — mis à jour plus fréquemment que les sources publiques pour les satellites surveillés activement</li>
+              </ul>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Stockage des credentials</h3>
+              <p class="info-p">Les identifiants saisis dans <strong>⚙ Paramètres</strong> sont chiffrés et stockés dans <code>data/cache/.credentials.json</code>. Ils sont rechargés en variables d'environnement (<code>SPACETRACK_USER</code>, <code>SPACETRACK_PASS</code>) à chaque démarrage du serveur. Ils ne transitent jamais vers le navigateur client.</p>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Politique d'appels API</h3>
+              <p class="info-p">ORBITAL n'appelle SpaceTrack <strong>que sur action explicite de l'utilisateur</strong> — jamais de façon automatique en arrière-plan. Raison : SpaceTrack impose un quota journalier (environ 20 requêtes/jour/compte). Les appels automatiques épuiseraient rapidement ce quota.</p>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Action</th><th>Déclenche un appel SpaceTrack ?</th></tr></thead>
+                  <tbody>
+                    <tr><td>Démarrage du serveur</td><td>Non — chargement depuis fichiers locaux uniquement</td></tr>
+                    <tr><td>Rafraîchissement automatique TLEs (6h)</td><td>Non — rechargement fichiers locaux uniquement</td></tr>
+                    <tr><td>Bouton "Refresh TLEs" dans le catalogue</td><td>Oui — si credentials configurés</td></tr>
+                    <tr><td>Fetch NORAD individuel</td><td>Oui — pour le NORAD demandé uniquement</td></tr>
+                    <tr><td>Saisie des credentials (⚙ Paramètres)</td><td>Oui — un test de connexion est effectué</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Plots Studio ── -->
+          <section class="info-section" id="info-plots">
+            <h2 class="info-h2">Outil — Plots Studio</h2>
+            <p class="info-p">Accessible via le bouton <strong>📈 Plots</strong> dans la barre de statut ou depuis le panneau Manœuvres (bouton "📊 Plots Studio" dans le détail d'une manœuvre). Permet de tracer l'évolution des paramètres orbitaux d'un satellite sur son historique TLE complet.</p>
+            <div class="info-subsection">
+              <h3 class="info-h3">Fonctionnalités</h3>
+              <ul class="info-list">
+                <li><strong>Paramètres traçables</strong> : demi-grand axe (SMA), excentricité, inclinaison, RAAN — chaque paramètre sur son propre axe Y</li>
+                <li><strong>Historique long terme</strong> : fusionne le rolling 90 jours avec le cache compilé <code>TLE_COMPILED</code> (décimé 1 point/jour, couvre plusieurs années pour les satellites bien trackés)</li>
+                <li><strong>Marqueurs de manœuvres</strong> : les manœuvres détectées par SACM sont superposées sur le graphique SMA sous forme de marqueurs colorés</li>
+                <li><strong>Sauvegarde de plots</strong> : les plots peuvent être sauvegardés (<code>POST /api/plots/save</code>) et rechargés ultérieurement (<code>GET /api/plots/saved</code>)</li>
+                <li><strong>Zoom et pan</strong> : navigation temporelle interactive dans le graphique</li>
+              </ul>
+            </div>
+            <p class="info-note">L'historique compilé est construit de façon asynchrone à la première demande d'un satellite. Si les données ne sont pas encore disponibles, un indicateur "building…" s'affiche et le graphique se complète automatiquement dès que le build est terminé. Ce build n'est <strong>jamais déclenché</strong> depuis le chemin de détection SACM (isolation mémoire critique).</p>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Altitude Plot ── -->
+          <section class="info-section" id="info-altitude">
+            <h2 class="info-h2">Outil — Altitude Plot</h2>
+            <p class="info-p">Graphique canvas intégré au panneau de détail satellite. Affiche l'altitude orbitale sur les prochaines 24 heures (calculée par SGP4 toutes les 5 minutes).</p>
+            <ul class="info-list">
+              <li><strong>Courbe SGP4</strong> : propagation SGP4 temps réel pour le satellite sélectionné</li>
+              <li><strong>Marqueurs de passages</strong> : segments colorés aux fenêtres de visibilité depuis la position observateur (vert = élévation > 50°, orange = 25–50°, gris = &lt; 25°)</li>
+              <li><strong>Zoom/pan</strong> : défilement temporel sur la courbe d'altitude</li>
+            </ul>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── SDA Command ── -->
+          <section class="info-section" id="info-sda">
+            <h2 class="info-h2">SDA Command — Vue d'ensemble</h2>
+            <p class="info-p">Le module <strong>SDA Command</strong> (Space Domain Awareness) est accessible via le bouton <strong>⬡ SDA</strong> dans la barre de statut. Il regroupe sous une interface unifiée les fonctions de surveillance avancée : watchlists, détection de manœuvres, santé des constellations, screening de conjonctions et rapport de situation journalier.</p>
+            <div class="info-card">
+              <div class="info-card-title">Cinq onglets disponibles</div>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Onglet</th><th>Fonction</th></tr></thead>
+                  <tbody>
+                    <tr><td>🎯 Watchlists</td><td>Groupes de satellites prioritaires avec gantt de passages et analyse de vulnérabilité de couverture</td></tr>
+                    <tr><td>↕ Maneuvers</td><td>Détections SACM (manœuvres orbitales) avec filtres, barre de stats, panneau de détail</td></tr>
+                    <tr><td>◎ Constellations</td><td>Table de santé des constellations (espacement RAAN, TLEs périmés, statut nominal/dégradé)</td></tr>
+                    <tr><td>⚡ Screening</td><td>Paires de conjonctions avec paramètres RIC, probabilité de collision, export CDM</td></tr>
+                    <tr><td>⬡ SITREP</td><td>Rapport de situation journalier : synthèse de tous les indicateurs SDA en cartes thématiques</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <p class="info-p">Le ticker d'alertes reçoit automatiquement les événements SSE <code>maneuver</code>, <code>maneuver_alert</code>, <code>constellation</code>, <code>fragmentation</code>, <code>screening_alert</code> et <code>sitrep</code>. Si l'onglet concerné est actif au moment de la réception, l'affichage se met à jour immédiatement.</p>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Watchlists ── -->
+          <section class="info-section" id="info-watchlists">
+            <h2 class="info-h2">SDA — Watchlists</h2>
+            <p class="info-p">Les watchlists sont des groupes de satellites nommés associés à un niveau de priorité. Elles servent à concentrer l'attention de l'opérateur sur des assets critiques et à escalader automatiquement les alertes de manœuvres.</p>
+            <div class="info-subsection">
+              <h3 class="info-h3">Priorités</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Priorité</th><th>Couleur</th><th>Effet sur les alertes manœuvres</th></tr></thead>
+                  <tbody>
+                    <tr><td>CRITICAL</td><td style="color:#f05353">Rouge</td><td>Toute manœuvre (severity ≠ LOW) → SSE <code>maneuver_alert</code> + ticker prioritaire ⚡</td></tr>
+                    <tr><td>HIGH</td><td style="color:#fb8a30">Orange</td><td>Idem CRITICAL</td></tr>
+                    <tr><td>MEDIUM</td><td style="color:#4f8ff8">Bleu</td><td>Enregistrement silencieux uniquement</td></tr>
+                    <tr><td>LOW</td><td style="color:#475569">Gris</td><td>Enregistrement silencieux uniquement</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="info-subsection">
+              <h3 class="info-h3">Panneau de détail</h3>
+              <p class="info-p">Cliquer sur une watchlist affiche dans le panneau droit :</p>
+              <ul class="info-list">
+                <li><strong>Gantt de passages</strong> sur 24 h : barre temporelle colorée par élévation maximale (vert >50°, orange >25°, gris &lt;25°)</li>
+                <li><strong>Analyse de vulnérabilité</strong> : % de couverture, gaps de couverture (durée, niveau CRITICAL si gap > 2 h), barre de progression</li>
+                <li><strong>Export</strong> : KML (trajectoires) et OEM (données orbitales)</li>
+              </ul>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Manœuvres (SACM) ── -->
+          <section class="info-section" id="info-maneuvers-doc">
+            <h2 class="info-h2">SDA — Manœuvres (SACM)</h2>
+            <p class="info-p">La détection automatique de manœuvres utilise la <strong>Semi-major Axis Change Method (SACM)</strong> : un changement statistiquement anormal du demi-grand axe entre deux TLEs consécutifs est interprété comme une manœuvre orbitale.</p>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Algorithme de détection</h3>
+              <ol class="info-list info-list-ordered">
+                <li>Construction des deltas entre TLEs consécutifs valides (gap : 0,5 h – 720 h)</li>
+                <li>Correction J2 du RAAN : <code>dΩ/dt = −1,5 × n × J₂ × (R_E/a)² × cos(i)</code> — soustrait la dérive naturelle pour isoler les anomalies RAAN réelles</li>
+                <li>Baseline glissante sur les 3 derniers Δa : μ, σ_eff = max(σ, 0,05 km)</li>
+                <li>z-score = |Δa_récent − μ| / σ_eff</li>
+                <li>Détection si <strong>z ≥ 3,0</strong> ET <strong>|Δa| ≥ plancher de bruit</strong></li>
+              </ol>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Planchers de bruit par régime</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Régime</th><th>Plancher</th><th>Justification</th></tr></thead>
+                  <tbody>
+                    <tr><td>LEO (T &lt; 130 min)</td><td>0,3 km</td><td>Drag atmosphérique naturel ~0,1–0,3 km/jour</td></tr>
+                    <tr><td>MEO (130–720 min)</td><td>0,1 km</td><td>Orbites stables, bruit faible</td></tr>
+                    <tr><td>GEO (T > 720 min)</td><td>0,05 km</td><td>Station-keeping très fin — tout détecter</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Sévérité et classification</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>z-score</th><th>Sévérité</th><th>Type in-plane</th><th>Type out-of-plane</th></tr></thead>
+                  <tbody>
+                    <tr><td>> 6</td><td style="color:#f05353">HIGH</td><td rowspan="3">Δa > 0 → altitude raise<br>Δa &lt; 0 → altitude lower</td><td rowspan="3">|ΔI| > 0,1° → inclination<br>|ΔRAAN| > 0,5° → RAAN</td></tr>
+                    <tr><td>4 – 6</td><td style="color:#fb8a30">MEDIUM</td></tr>
+                    <tr><td>3 – 4</td><td style="color:#475569">LOW</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Profils comportementaux</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Profil</th><th>Patterns (config.json)</th><th>Comportement</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>routine</strong></td><td>STARLINK, ONEWEB, IRIDIUM</td><td>Enregistrement silencieux uniquement — pas de SSE, pas de ticker (manœuvres de maintenance fréquentes)</td></tr>
+                    <tr><td><strong>surveillance</strong></td><td>COSMOS 2, LUCH, GSSAP, USA, SJ-</td><td>Alerte SSE <code>maneuver_alert</code> même pour sévérité LOW</td></tr>
+                    <tr><td><strong>normal</strong></td><td>(tous les autres)</td><td>SSE <code>maneuver_alert</code> si watchlist CRITICAL/HIGH ET sévérité ≠ LOW</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Interface — Onglet Maneuvers</h3>
+              <ul class="info-list">
+                <li><strong>Barre de filtres</strong> : sévérité (ALL / HIGH / MEDIUM / LOW), type (All / In-plane / Out-of-plane / Combined), "Watchlist only", bouton ⟳ Refresh</li>
+                <li><strong>Barre de stats</strong> : total · HIGH · MEDIUM · dernières 24 h · ↕ in-plane · ↗ out-of-plane</li>
+                <li><strong>Panneau de détail</strong> (clic sur une carte) : Δa, ΔV estimé, z-score, ΔI, ΔRAAN, époque TLE, date de détection, contexte orbital (SMA, altitude, inclinaison), badges watchlist, boutons Plots Studio et historique TLE</li>
+              </ul>
+            </div>
+
+            <p class="info-note"><strong>Démarrage à froid</strong> : le système nécessite ≥ 3 points d'historique TLE par satellite. Au premier démarrage, un point est seedé pour chaque satellite. Les premières détections apparaissent après 2 refreshs TLE (~12 heures en conditions normales).</p>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Constellations ── -->
+          <section class="info-section" id="info-constellations-doc">
+            <h2 class="info-h2">SDA — Constellations</h2>
+            <p class="info-p">L'onglet Constellations surveille automatiquement la santé des principales constellations orbitales identifiées dans le catalogue TLE.</p>
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Colonne</th><th>Signification</th></tr></thead>
+                <tbody>
+                  <tr><td>Sats</td><td>Nombre de membres détectés dans la constellation</td></tr>
+                  <tr><td>Alt (km)</td><td>Altitude orbitale moyenne</td></tr>
+                  <tr><td>Inc (°)</td><td>Inclinaison moyenne</td></tr>
+                  <tr><td>Health</td><td>NOMINAL / DEGRADED / CRITICAL selon les métriques combinées</td></tr>
+                  <tr><td>RAAN CV</td><td>Coefficient de variation de l'espacement RAAN — une valeur élevée indique un espacement irrégulier (défaillance de satellite ou manœuvre non planifiée)</td></tr>
+                  <tr><td>Stale %</td><td>Pourcentage de satellites avec TLE périmé (&gt; 7 jours) — signal de perte de tracking</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Screening ── -->
+          <section class="info-section" id="info-screening-doc">
+            <h2 class="info-h2">SDA — Screening</h2>
+            <p class="info-p">L'onglet Screening permet de lancer une analyse de conjonctions entre les satellites d'une watchlist (ou du catalogue complet) et de visualiser les paires à risque avec leurs paramètres de close approach.</p>
+            <ul class="info-list">
+              <li><strong>Sélection</strong> : choisir une watchlist ou "Full Catalog" dans le sélecteur, puis cliquer "▶ Run Screening"</li>
+              <li><strong>Résultats</strong> : chaque paire est affichée avec distance de miss (km), TCA (Time of Closest Approach), probabilité de collision Pc et indice de risque (0–5)</li>
+              <li><strong>Détail RIC</strong> (clic sur une paire) : composantes Radial / In-track / Cross-track en km + vitesses relatives en m/s, badge APPROACH si approche radiale rapide</li>
+              <li><strong>Export CDM</strong> : téléchargement d'un Conjunction Data Message au format standard</li>
+            </ul>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── SITREP ── -->
+          <section class="info-section" id="info-sitrep-doc">
+            <h2 class="info-h2">SDA — SITREP</h2>
+            <p class="info-p">Le SITREP (Situation Report) est un rapport de situation journalier généré automatiquement à 06:00 UTC (ou sur demande via "⟳ Force Generate"). Il synthétise l'ensemble des indicateurs SDA en une vue de commandement.</p>
+            <div class="info-subsection">
+              <h3 class="info-h3">Sections du SITREP</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Section</th><th>Contenu</th></tr></thead>
+                  <tbody>
+                    <tr><td>CATALOGUE TLE</td><td>Total satellites, fraîcheur des TLEs, date du dernier refresh</td></tr>
+                    <tr><td>MANŒUVRES 24H</td><td>Nombre de détections, nombre HIGH severity, liste des principales manœuvres</td></tr>
+                    <tr><td>RPO</td><td>Suspects de rapprochement orbital, inspecteurs identifiés</td></tr>
+                    <tr><td>CONSTELLATIONS</td><td>Nombre de constellations nominal/dégradé, liste des dégradées</td></tr>
+                    <tr><td>SPACE WEATHER</td><td>Kp, échelles G/S/R, statut d'alerte</td></tr>
+                    <tr><td>FRAGMENTATIONS 7J</td><td>Événements de fragmentation récents, nombre de débris, altitude</td></tr>
+                    <tr><td>SCREENING (Pc)</td><td>Paires screenées, alertes actives, Pc maximum</td></tr>
+                    <tr><td>LAUNCHES 48H</td><td>Lancements planifiés dans les 48 prochaines heures</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <p class="info-p">Le niveau de menace global (NOMINAL / ELEVATED / HIGH) est calculé à partir des indicateurs agrégés et affiché en bannière avec sa justification détaillée. Les SITREPs précédents sont accessibles via "📁 Archives (30d)".</p>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── SSE ── -->
+          <section class="info-section" id="info-sse">
+            <h2 class="info-h2">Connexion temps-réel (SSE)</h2>
+            <p class="info-p">ORBITAL utilise <strong>Server-Sent Events (SSE)</strong> sur une unique connexion HTTP persistante (<code>GET /api/events</code>) pour recevoir les mises à jour serveur sans polling HTTP répété — une seule connexion par client, maintenue indéfiniment.</p>
+
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Événement SSE</th><th>Fréquence / Déclencheur</th><th>Contenu</th></tr></thead>
+                <tbody>
+                  <tr><td><code>connected</code></td><td>Une fois à l'ouverture de la connexion</td><td>Confirmation. Suivi immédiatement par l'état courant complet (overhead + status)</td></tr>
+                  <tr><td><code>overhead</code></td><td>Toutes les 3 s</td><td>Liste complète des satellites en vue (position, élévation, azimut, type, pays)</td></tr>
+                  <tr><td><code>status</code></td><td>Toutes les 5 s</td><td>Snapshot complet de l'état : overhead + météo + lancements + conjonctions + santé fournisseurs + config</td></tr>
+                  <tr><td><code>tleProgress</code></td><td>Pendant un refresh TLE uniquement</td><td>Progression du chargement en pourcentage, source active, quota restant</td></tr>
+                  <tr><td><code>maneuver</code></td><td>À chaque détection SACM (hors profil routine)</td><td>Objet manœuvre complet (norad, name, type, Δa, ΔV, z-score, severity, detectedAt). Déclenche un ticker discret et met à jour l'onglet Maneuvers si actif</td></tr>
+                  <tr><td><code>maneuver_alert</code></td><td>Manœuvre sur satellite watchlist CRITICAL/HIGH, OU profil surveillance (même LOW)</td><td>Même objet que <code>maneuver</code> + champ <code>watchlists[]</code>. Ticker prioritaire ⚡ (rouge si HIGH, orange sinon)</td></tr>
+                  <tr><td><code>constellation</code></td><td>Après chaque scan de constellations (~6 h)</td><td>Liste des constellations avec santé, RAAN CV, stale%. Met à jour l'onglet Constellations</td></tr>
+                  <tr><td><code>fragmentation</code></td><td>À la détection d'un événement de fragmentation</td><td>Objet fragmentation (parent, debrisCount, altMeanKm). Ticker critique 💥</td></tr>
+                  <tr><td><code>screening_alert</code></td><td>Paire de conjonction à risque élevé</td><td>Paire (norad1, norad2, missDistKm, riskLevel, Pc, tca). Mise à jour de l'onglet Screening</td></tr>
+                  <tr><td><code>sitrep</code></td><td>À la génération du SITREP (~06:00 UTC ou forcé)</td><td>SITREP complet. Met à jour l'onglet SITREP et le badge de menace dans l'en-tête SDA</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Connexion initiale — zéro délai</h3>
+              <p class="info-p">Dès qu'un client se connecte, le serveur envoie <strong>immédiatement</strong> l'état courant complet (overhead + status) depuis le cache pré-sérialisé, sans attendre le prochain tick de 3 s ou 5 s. L'interface est ainsi peuplée instantanément au chargement de page.</p>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Reconnexion automatique</h3>
+              <p class="info-p">En cas de déconnexion (perte réseau, redémarrage serveur), le client se reconnecte automatiquement avec un <strong>back-off exponentiel</strong> : 1 s → 2 s → 4 s → … jusqu'à 30 s maximum. Le point SSE dans la barre de statut passe au rouge pendant ce délai.</p>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Optimisations réseau</h3>
+              <p class="info-p">Les données SSE sont servies depuis un buffer pré-sérialisé (JSON déjà calculé) — aucun <code>JSON.stringify()</code> sur le chemin chaud. Quand aucun client n'est connecté, les broadcasts sont court-circuités immédiatement (zéro travail réseau).</p>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Cache ── -->
+          <section class="info-section" id="info-cache">
+            <h2 class="info-h2">Stockage &amp; cache</h2>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Répertoires de données</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Répertoire</th><th>Contenu</th><th>Géré par</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>data/cache/</code></td><td>imaging_tles.json, ucs.json, satcat.json, .credentials.json, gpsjam/ (par date)</td><td>Backend — lecture/écriture automatique</td></tr>
+                    <tr><td><code>data/state/</code></td><td>maneuvers.json (fenêtre 30 jours), watchlists.json, constellations.json — état persisté des modules SDA</td><td>Services SDA — écriture à chaque détection / modification</td></tr>
+                    <tr><td><code>data/tle-history/</code></td><td><code>{norad}.json</code> — historique rolling 90 jours (1 entrée par TLE reçu). <code>{norad}_compiled.json</code> — cache décimé 1 point/jour (build async à la demande, pour Plots Studio uniquement). Plafonné à 200 datasets compilés en mémoire.</td><td>TleHistoryService — push à chaque TLE update</td></tr>
+                    <tr><td><code>saved_plots/</code></td><td>Plots Plots Studio sauvegardés : <code>{id}.png</code> + <code>{id}.json</code> (métadonnées : norad, paramètres, date)</td><td>POST /api/plots/save</td></tr>
+                    <tr><td><code>data/snapshots/</code></td><td>Snapshots horodatés du statut complet (<code>status-{timestamp}.json</code>) — auto-purgés à 48 fichiers maximum (~4h)</td><td>Backend — toutes les 5 min</td></tr>
+                    <tr><td><code>data/history/</code></td><td>ops_history.json — journal des événements système (800 entrées max en ring buffer)</td><td>Backend — chaque événement OPS</td></tr>
+                    <tr><td><code>TLE/</code></td><td>Sources TLE locales : <code>SpaceTrack/</code>, <code>CelestrakSupplemental/</code>, <code>SpaceBook/</code>, <code>AIUB/</code>. Chaque source peut contenir un sous-répertoire <code>TLE_COMPILED/</code> avec des historiques compilés par satellite</td><td>Manuel — non gérés par l'application</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Durées de validité des caches</h3>
+              <div class="info-table-wrap">
+                <table class="info-table">
+                  <thead><tr><th>Source</th><th>Durée</th><th>Comportement à expiration</th></tr></thead>
+                  <tbody>
+                    <tr><td>TLEs (disque)</td><td>24 h</td><td>Rechargement automatique depuis les fichiers locaux TLE/</td></tr>
+                    <tr><td>Base UCS (disque)</td><td>7 jours</td><td>Re-téléchargement depuis ucsusa.org</td></tr>
+                    <tr><td>Catalogue SATCAT (disque)</td><td>48 h</td><td>Re-téléchargement depuis CelesTrak</td></tr>
+                    <tr><td>Météo spatiale (mémoire)</td><td>10 min</td><td>Rafraîchissement depuis NOAA SWPC</td></tr>
+                    <tr><td>Lancements (mémoire)</td><td>15 min</td><td>Rafraîchissement depuis Launch Library 2</td></tr>
+                    <tr><td>Conjonctions (mémoire)</td><td>8 h</td><td>Rafraîchissement depuis SOCRATES / CDM</td></tr>
+                    <tr><td>GPS Jamming (disque)</td><td>Permanent</td><td>Fichiers JSON par date — conservés indéfiniment</td></tr>
+                    <tr><td>Snapshots (disque)</td><td>Auto-purgés</td><td>Maximum 48 fichiers conservés (~4h à raison d'1/5min)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="info-subsection">
+              <h3 class="info-h3">Cache serveur des réponses HTTP</h3>
+              <p class="info-p">Les endpoints lourds (<code>/api/status</code>, <code>/api/overhead</code>, <code>/api/tles/catalog</code>, <code>/api/ucs/catalog</code>) sont pré-sérialisés en JSON et pré-compressés en gzip (niveau 4) à chaque mise à jour des données. Chaque requête HTTP reçoit directement les octets pré-calculés — zéro <code>JSON.stringify()</code>, zéro compression à la volée.</p>
+              <p class="info-p">Tous ces endpoints supportent <strong>ETag + 304 Not Modified</strong> : si les données n'ont pas changé depuis la dernière requête du client, la réponse est de quelques octets en &lt;1 ms.</p>
+              <p class="info-p">Réduction de taille typique par gzip : <code>/api/status</code> ~100 KB → ~10 KB, <code>/api/tles/catalog</code> ~1 MB → ~80 KB, <code>/api/ucs/catalog</code> ~600 KB → ~50 KB.</p>
+            </div>
+          </section>
+
+          <div class="info-divider"></div>
+
+          <!-- ── Fournisseurs ── -->
+          <section class="info-section" id="info-providers">
+            <h2 class="info-h2">Fournisseurs de données</h2>
+            <div class="info-table-wrap">
+              <table class="info-table">
+                <thead><tr><th>Fournisseur</th><th>Domaine</th><th>Données fournies</th><th>Auth</th><th>Gratuit</th></tr></thead>
+                <tbody>
+                  <tr><td>Space-Track.org</td><td>space-track.org</td><td>TLEs officiels USSF, CDM (Conjunction Data Messages)</td><td>Compte gratuit requis</td><td>Oui</td></tr>
+                  <tr><td>CelesTrak</td><td>celestrak.org</td><td>Catalogue orbital SATCAT, TLEs supplémentaires, SOCRATES</td><td>Non</td><td>Oui</td></tr>
+                  <tr><td>NOAA SWPC</td><td>swpc.noaa.gov</td><td>Météo spatiale temps réel (Kp, R/S/G, prévisions)</td><td>Non</td><td>Oui</td></tr>
+                  <tr><td>Launch Library 2</td><td>thespacedevs.com</td><td>Base mondiale des lancements spatiaux</td><td>Non (limité)</td><td>Oui</td></tr>
+                  <tr><td>SOCRATES (CSSI)</td><td>celestrak.org/SOCRATES</td><td>Table de conjonctions orbitales publiques</td><td>Non</td><td>Oui</td></tr>
+                  <tr><td>gpsjam.org</td><td>gpsjam.org</td><td>Carte de brouillage GPS (ADS-B)</td><td>Non</td><td>Oui</td></tr>
+                  <tr><td>UCS (ucsusa.org)</td><td>ucsusa.org</td><td>Base de données satellite classifiée (~7 500 entrées)</td><td>Non</td><td>Oui</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="info-note">Toutes les données externes sont mises en cache localement pour limiter la dépendance aux APIs distantes. En cas d'indisponibilité d'un fournisseur, l'application continue de fonctionner avec les données en cache.</p>
+          </section>
+
+        </div><!-- end info-content -->
+      </div><!-- end info-layout -->
+    </div><!-- end info-box -->
+  </div><!-- end info-modal -->
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+/* ─── Reset & base ─────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ─── Base ──────────────────────────────────────────────────────────────────── */
+html, body {
+  height: 100%; overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ─── Scrollbars ─────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar            { width: 5px; height: 5px; }
+::-webkit-scrollbar-track      { background: transparent; }
+::-webkit-scrollbar-thumb      {
+  background: var(--border2);
+  border-radius: 3px;
+  transition: background var(--t-base);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--border3); }
+
+/* ─── Scroll chrome (thin, themed) ───────────────────────────────────────────── */
+::-webkit-scrollbar          { width: 4px; height: 4px; }
+::-webkit-scrollbar-track    { background: transparent; }
+::-webkit-scrollbar-thumb    { background: rgba(79,143,248,.20); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(79,143,248,.38); }
+* { scrollbar-width: thin; scrollbar-color: rgba(79,143,248,.20) transparent; }
+
+/* ─── Focus rings (keyboard navigation) ─────────────────────────────────────── */
+/* suppress browser default; only :focus-visible rings */
+:focus { outline: none; }
+:focus-visible {
+  outline: 2px solid rgba(79,143,248,.68);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
+}
+/* Inputs keep an inline ring instead of outline */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--blue) !important;
+  box-shadow: 0 0 0 3px var(--blue-dim) !important;
+}
+/* Buttons inside panels keep the outline but tighter */
+.panel-section button:focus-visible,
+.modal-box button:focus-visible {
+  outline-offset: 1px;
+}
+
+/* ─── Utilities ──────────────────────────────────────────────────────────────── */
+.pulse { animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse {
+  0%,100% { opacity: 1; }
+  50%      { opacity: .4; }
+}
+
+/* ─── Disabled states ────────────────────────────────────────────────────────── */
+button:disabled,
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: .36; cursor: not-allowed !important;
+  pointer-events: none; filter: none !important;
+  box-shadow: none !important;
+}
+input:disabled,
+select:disabled {
+  opacity: .42; cursor: not-allowed;
+  background: var(--bg2) !important; border-color: var(--border) !important;
+}
+
+/* ─── Spinner ────────────────────────────────────────────────────────────────── */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid var(--border2); border-top-color: var(--blue);
+  animation: spin .7s linear infinite; flex-shrink: 0;
+}
+.spinner-sm { width: 12px; height: 12px; border-width: 1.5px; }
+.spinner-lg { width: 22px; height: 22px; border-width: 2.5px; }
+
+/* ─── Value flash on data update ─────────────────────────────────────────────── */
+@keyframes value-flash {
+  0%   { background: rgba(79,143,248,.22); color: var(--text-bright); }
+  100% { background: transparent; color: inherit; }
+}
+.value-updated {
+  animation: value-flash .55s ease-out forwards;
+  border-radius: var(--r-xs);
+}
+
+/* ─── Touch targets ──────────────────────────────────────────────────────────── */
+/* Minimum 44×44px on coarse-pointer (touch) devices */
+@media (pointer: coarse) {
+  .sb-action-icon, .sb-action-btn, .modal-close-btn,
+  .map-layer-btn, .sat-close-btn, .gpsjam-load-btn,
+  .btn-primary, .btn-secondary {
+    min-height: 44px;
+  }
+  .map-layer-btn { min-width: 44px; }
+  /* Satellite rows: taller tap area */
+  .sat-row, .conj-row, .launch-row { min-height: 48px; }
+  /* Increase panel header height for thumb taps */
+  .panel-header { min-height: 40px; }
+}
+
+/* ─── Inline kbd (outside tables) ── */
+kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--text);
+}

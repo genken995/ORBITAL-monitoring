@@ -120,6 +120,25 @@ module.exports = function initScheduler(ctx) {
     scheduleNextSitrep();
   }
 
+  // ── Daily DB maintenance at 05:00 UTC (prune + vacuum) ───────────────────
+  {
+    const DB_MAINT_HOUR_UTC = 5;
+    function scheduleNextDbMaintenance() {
+      const now  = new Date();
+      const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), DB_MAINT_HOUR_UTC, 0, 0, 0));
+      if (next.getTime() <= now.getTime()) next.setUTCDate(next.getUTCDate() + 1);
+      setTimeout(() => {
+        try {
+          ctx.db?.pruneHistory(90);
+          ctx.db?.pruneManeuvers(30);
+          ctx.db?.vacuum();
+        } catch (e) { console.warn('[scheduler] DB maintenance:', e.message); }
+        scheduleNextDbMaintenance();
+      }, next.getTime() - now.getTime());
+    }
+    scheduleNextDbMaintenance();
+  }
+
   // Pre-warm cache immediately
   setImmediate(() => {
     try {
@@ -144,4 +163,5 @@ module.exports = function initScheduler(ctx) {
   console.log(`[scheduler]   Snapshots             → every ${SNAPSHOT_INTERVAL_MS/60_000}min`);
   console.log(`[scheduler]   Fragmentation scan    → every 1h (incremental)`);
   console.log(`[scheduler]   SITREP                → daily at 06:00 UTC (recursive setTimeout)`);
+  console.log(`[scheduler]   DB maintenance         → daily at 05:00 UTC (pruneHistory/Maneuvers + VACUUM)`);
 };

@@ -1,0 +1,44 @@
+{
+  "generatedAt": "2026-03-30T10:47:18.940Z",
+  "elapsed": 0,
+  "results": [
+    {
+      "norad1": "64536",
+      "name1": "FOSSASAT-2E21",
+      "norad2": "67711",
+      "name2": "STARLINK-36687",
+      "tca": "2026-04-04T12:26:16.049Z",
+      "tcaMs": 1775305576049,
+      "missDistKm": 1.686,
+      "relVelKms": 0.377,
+      "pc": 0,
+      "hbrMeters": 12,
+      "riskLevel": 2,
+      "label": "Moderate",
+      "severity": "LOW",
+      "durationSec": 52,
+      "entryMs": 1775305550049,
+      "exitMs": 1775305602049,
+      "source": "local-screening"
+    },
+    {
+      "norad1": "64536",
+      "name1": "FOSSASAT-2E21",
+      "norad2": "64550",
+      "name2": "BRO-18",
+      "tca": "2026-04-04T08:30:09.381Z",
+      "tcaMs": 1775291409381,
+      "missDistKm": 5.025,
+      "relVelKms": 0.067,
+      "pc": 0,
+      "hbrMeters": 12,
+      "riskLevel": 1,
+      "label": "Low",
+      "severity": "LOW",
+      "durationSec": 256,
+      "entryMs": 1775291281381,
+      "exitMs": 1775291537381,
+      "source": "local-screening"
+    }
+  ]
+}

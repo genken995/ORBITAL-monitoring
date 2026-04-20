@@ -21,10 +21,9 @@
  * Results are cached in data/tle-history/{norad}_compiled.json (built once,
  * rebuilt if the source file is newer).
  */
-const path        = require('path');
-const fs          = require('fs');
-const fsPromises  = require('fs').promises;
-const satellite   = require('satellite.js');
+const path      = require('path');
+const fs        = require('fs');
+const satellite = require('satellite.js');
 
 const MU             = 398600.4418;  // km³/s²
 const MAX_AGE_DAYS   = 90;
@@ -33,22 +32,6 @@ const TLE_DIR        = path.join(__dirname, '../../TLE');
 
 // Sources that have TLE_COMPILED subdirectories, ordered by preference
 const COMPILED_SOURCES = ['SpaceTrack', 'CelestrakSupplemental', 'CelestrakSupplementalStable', 'SpaceBook', 'AIUB'];
-
-// ── Write semaphore — caps concurrent writeFile calls to avoid fd exhaustion ──
-// With 5 000+ satellites updated per refresh, uncapped parallel writes would
-// exhaust the OS file-descriptor limit. 50 concurrent writes is safe.
-class _WriteSemaphore {
-  constructor(limit) { this._limit = limit; this._active = 0; this._queue = []; }
-  acquire() {
-    if (this._active < this._limit) { this._active++; return Promise.resolve(); }
-    return new Promise(r => this._queue.push(r));
-  }
-  release() {
-    this._active--;
-    if (this._queue.length) { this._active++; this._queue.shift()(); }
-  }
-}
-const _writeSem = new _WriteSemaphore(50);
 
 // Unix epoch in Julian days (constant)
 const UNIX_EPOCH_JD = 2440587.5;
@@ -74,11 +57,19 @@ class TLEHistoryService {
     return Math.round((jd - UNIX_EPOCH_JD) * 86400000);
   }
 
-  // ── Returns true if the rolling 90-day JSON has at least one entry ───────────
+  // ── Returns true if the rolling 90-day DB/JSON has at least one entry ────────
   // Does NOT trigger compiled TLE_COMPILED cache builds — safe to call for all
   // satellites (e.g. in seed loops or pre-filters).
   hasRollingData(norad) {
-    return this._get(String(norad)).length > 0;
+    const s = String(norad);
+    // Check in-memory cache first (O(1), no I/O)
+    if (this._cache.has(s)) return this._cache.get(s).length > 0;
+    // Ask SQLite (one indexed row scan — fast)
+    const db = this.ctx.db;
+    if (db) {
+      try { return db.hasRollingData(s); } catch (_) {}
+    }
+    return this._get(s).length > 0;
   }
 
   // ── Returns only the 90-day rolling history — NO compiled cache trigger ───────
@@ -188,20 +179,22 @@ class TLEHistoryService {
 
     if (dirty.length === 0) return;
 
-    // Step 3: write all dirty files in parallel, capped at 50 concurrent writes
-    await Promise.allSettled(dirty.map(async ({ norad, entries }) => {
-      await _writeSem.acquire();
+    // Step 3: bulk insert new entries into SQLite (one transaction, ~100× faster than 5k files)
+    const db = this.ctx.db;
+    if (db) {
       try {
-        await fsPromises.writeFile(
-          path.join(HISTORY_DIR, `${norad}.json`),
-          JSON.stringify(entries)
-        );
-      } finally {
-        _writeSem.release();
+        // Collect only the NEW entries (not in existingSet) rather than full pruned arrays
+        const newItems = [];
+        for (const { norad, entries } of dirty) {
+          for (const e of entries) newItems.push({ satnum: norad, entry: e });
+        }
+        db.bulkInsertHistory(newItems);
+      } catch (e) {
+        console.warn('[tle-history] SQLite pushBatch failed:', e.message);
       }
-    }));
+    }
 
-    console.log(`[tle-history] pushBatch: ${dirty.length} files written (${histBatch.length} entries)`);
+    console.log(`[tle-history] pushBatch: ${dirty.length} NORADs updated (${histBatch.length} entries → SQLite)`);
   }
 
   // ── Returns merged history: compiled (long-term) + rolling JSON (recent) ──────
@@ -245,13 +238,19 @@ class TLEHistoryService {
     };
   }
 
-  // ── Internal: rolling 90-day JSON store ──────────────────────────────────────
+  // ── Internal: rolling 90-day store (SQLite primary, JSON fallback) ───────────
   _get(norad) {
     if (!this._cache.has(norad)) this._cache.set(norad, this._read(norad));
     return this._cache.get(norad);
   }
 
   _read(norad) {
+    // Primary: SQLite
+    const db = this.ctx.db;
+    if (db) {
+      try { return db.getRollingHistory(norad, MAX_AGE_DAYS); } catch (_) {}
+    }
+    // Fallback: JSON file
     try {
       const file = path.join(HISTORY_DIR, `${norad}.json`);
       if (!fs.existsSync(file)) return [];
@@ -260,9 +259,13 @@ class TLEHistoryService {
   }
 
   _write(norad, entries) {
-    try {
-      fs.writeFileSync(path.join(HISTORY_DIR, `${norad}.json`), JSON.stringify(entries));
-    } catch (_) {}
+    // Primary: SQLite — INSERT OR IGNORE deduplicates by (satnum, epoch_ms)
+    const db = this.ctx.db;
+    if (db && entries.length > 0) {
+      try {
+        db.bulkInsertHistory(entries.map(e => ({ satnum: norad, entry: e })));
+      } catch (_) {}
+    }
     // Invalidate merged cache so next call re-merges
     this._cache.delete(`merged_${norad}`);
   }

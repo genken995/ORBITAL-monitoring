@@ -204,8 +204,31 @@ class TLEService {
     return result;
   }
 
-  // ── Disk cache ────────────────────────────────────────────────────────────────
+  // ── Disk/DB cache ─────────────────────────────────────────────────────────────
   _readCache() {
+    // Primary: SQLite (fast, indexed, no large JSON parse)
+    const db = this.ctx.db;
+    if (db) {
+      try {
+        const rows = db.getAllSatellites();
+        if (rows.length > 0) {
+          // Rebuild satrecs lazily after load
+          const sats = rows.filter(s => s.line1 && s.line2);
+          if (sats.length > 0) {
+            // Determine staleness from last update_at in DB
+            const lastUpdated = db.db.prepare('SELECT MAX(updated_at) AS t FROM satellites').get()?.t;
+            const savedAt = lastUpdated ? new Date(lastUpdated) : null;
+            const ageMs   = savedAt ? Date.now() - savedAt.getTime() : Infinity;
+            this._lastCacheCount = sats.length;
+            console.log(`[tles] ${sats.length} TLEs from SQLite (${Math.round(ageMs / 3_600_000)}h old)`);
+            return { sats, savedAt, isStale: ageMs > CACHE_MAX_AGE, ageHours: Math.round(ageMs / 3_600_000) };
+          }
+        }
+      } catch (e) {
+        console.warn('[tles] SQLite read failed, falling back to JSON:', e.message);
+      }
+    }
+    // Fallback: JSON file (used only when DB is empty / on first run without migration)
     try {
       if (!fs.existsSync(this.CACHE_FILE)) return null;
       const raw     = JSON.parse(fs.readFileSync(this.CACHE_FILE, 'utf8'));
@@ -217,37 +240,45 @@ class TLEService {
         catch (_) { return null; }
       }).filter(Boolean);
       if (!sats.length) return null;
-      this._lastCacheCount = sats.length;   // P8: baseline for shrinkage guard
+      this._lastCacheCount = sats.length;
       return { sats, savedAt, isStale: ageMs > CACHE_MAX_AGE, ageHours: Math.round(ageMs / 3_600_000) };
     } catch (_) { return null; }
   }
 
   // P8: Shrinkage guard — refuse to persist a catalog that lost >20% of entries.
-  // This protects against bugs that accidentally overwrite a good 30k-entry
-  // catalog with 3k entries from stale TEMP_* files.
   _writeCache(sats) {
-    try {
-      const count = sats.length;
-      if (this._lastCacheCount > 0 && count < this._lastCacheCount * 0.8) {
-        const lost = this._lastCacheCount - count;
-        console.error(
-          `[tles] REFUSING cache write: catalog shrank ${this._lastCacheCount} → ${count} `
-          + `(${lost} satellites lost). Existing cache preserved.`
-        );
-        this.ctx.pushOpsEvent('error',
-          `Cache TLE non sauvegardé — perte suspecte de ${lost} satellites`
-        );
-        return;
+    const count = sats.length;
+    if (this._lastCacheCount > 0 && count < this._lastCacheCount * 0.8) {
+      const lost = this._lastCacheCount - count;
+      console.error(
+        `[tles] REFUSING cache write: catalog shrank ${this._lastCacheCount} → ${count} `
+        + `(${lost} satellites lost). Existing cache preserved.`
+      );
+      this.ctx.pushOpsEvent('error',
+        `Cache TLE non sauvegardé — perte suspecte de ${lost} satellites`
+      );
+      return;
+    }
+    // Primary: SQLite (upsert — only updates rows with newer epoch)
+    const db = this.ctx.db;
+    if (db) {
+      try {
+        db.upsertSatellites(sats);
+        this._lastCacheCount = count;
+        console.log(`[tles] ${count} TLEs upserted to SQLite`);
+      } catch (e) {
+        console.warn('[tles] SQLite write failed:', e.message);
       }
+    }
+    // Secondary: JSON file (kept as backup so imaging_tles.json stays in sync)
+    try {
       fs.writeFileSync(this.CACHE_FILE, JSON.stringify({
         savedAt: new Date().toISOString(),
         count,
         sats:    sats.map(({ satrec: _, ...s }) => s),
       }));
-      this._lastCacheCount = count;
-      console.log(`[tles] Cache saved: ${count} TLEs`);
     } catch (e) {
-      console.warn('[tles] Cache write failed:', e.message);
+      console.warn('[tles] JSON cache write failed:', e.message);
     }
   }
 
@@ -275,6 +306,7 @@ class TLEService {
           state.imagingTLEsAt = cached.savedAt;
           console.log(`[tles] ${cached.sats.length} TLEs from cache (${cached.ageHours}h old)`);
           this._triggerEnrich();
+          this._rebuildMissingSatrecs();   // P7: SQLite rows have no satrec — build them now
           if (!force && !cached.isStale) {
             this._setProgress('idle', 'cache', 100, cached.sats.length);
             return;
@@ -442,6 +474,10 @@ class TLEService {
         const ageH = s.epochMs ? (Date.now() - s.epochMs) / 3_600_000 : Infinity;
         return ageH > 48;
       }).length;
+
+      // Signal catalog update to decoupled services (eventBus — non-blocking)
+      setImmediate(() => this.ctx.eventBus.emit('tles_refreshed', { count: finalCount }));
+
       return { ok: true, count: finalCount, staleCount, aborted: abort.signal.aborted };
 
     } catch (err) {

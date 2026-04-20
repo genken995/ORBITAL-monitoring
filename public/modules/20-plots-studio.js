@@ -72,14 +72,14 @@
 
   /* ── Preset plot configurations ── */
   const PRESETS = [
-    { id: 'altitude',  name: '📈 Altitude Evolution',  series: ['apogee','meanAlt','perigee'], fill: 'meanAlt', desc: 'Apogee, mean altitude, and perigee over time' },
-    { id: 'geo-lon',   name: '🌐 GEO Longitude Drift', series: ['geoLon'], desc: 'Subsatellite longitude for GEO satellites' },
-    { id: 'inc-time',  name: '📐 Inclination vs Time', series: ['inc'], desc: 'Orbital inclination evolution' },
-    { id: 'ecc-time',  name: '⭕ Eccentricity vs Time', series: ['ecc'], desc: 'Orbital eccentricity evolution' },
-    { id: 'raan-time', name: '🧭 RAAN vs Time',        series: ['raan'], desc: 'Right Ascension of Ascending Node' },
-    { id: 'sma-time',  name: '📏 Semi-major Axis',     series: ['sma'], desc: 'Semi-major axis evolution (maneuver detection)' },
-    { id: 'period',    name: '⏱ Orbital Period',       series: ['period'], desc: 'Orbital period in minutes' },
-    { id: 'threat',    name: '⚠ Threat Score vs Time', series: ['threatScore'], fill: 'threatScore', desc: 'Historical threat score (cap+org+geo, behavior=0)' },
+    { id: 'altitude',  name: 'Altitude Evolution',  series: ['apogee','meanAlt','perigee'], fill: 'meanAlt', desc: 'Apogee, mean altitude, and perigee over time' },
+    { id: 'geo-lon',   name: 'GEO Longitude Drift', series: ['geoLon'], desc: 'Subsatellite longitude for GEO satellites' },
+    { id: 'inc-time',  name: 'Inclination vs Time', series: ['inc'], desc: 'Orbital inclination evolution' },
+    { id: 'ecc-time',  name: 'Eccentricity vs Time', series: ['ecc'], desc: 'Orbital eccentricity evolution' },
+    { id: 'raan-time', name: 'RAAN vs Time',        series: ['raan'], desc: 'Right Ascension of Ascending Node' },
+    { id: 'sma-time',  name: 'Semi-major Axis',     series: ['sma'], desc: 'Semi-major axis evolution (maneuver detection)' },
+    { id: 'period',    name: 'Orbital Period',       series: ['period'], desc: 'Orbital period in minutes' },
+    { id: 'threat',    name: 'Threat Score vs Time', series: ['threatScore'], fill: 'threatScore', desc: 'Historical threat score (cap+org+geo, behavior=0)' },
   ];
 
   /* ── Satellite metadata (for threat score computation) ── */
@@ -150,7 +150,12 @@
 
   /* ── Saved plots ── */
   let _savedPlots = [];
-  let _saveModal = null;
+  let _saveModal  = null;
+
+  /* ── Multi-panel ── */
+  let _panels         = [];  // panel state objects (up to 4)
+  let _activePanelIdx = 0;   // which panel is current
+  let _panelCount     = 1;   // layout: 1 | 2 | 4
 
   /* ── Load user presets from localStorage ── */
   try { _userPresets = JSON.parse(localStorage.getItem('orbital_plot_presets') || '[]'); } catch { _userPresets = []; }
@@ -783,6 +788,100 @@
     return wrapper;
   }
 
+  /* ── Panel state helpers ── */
+
+  // Save current module vars → panel object (call before switching away)
+  function _saveActiveToPanel(p) {
+    p.points       = _points;
+    p.satname      = _satname;
+    p.norad        = _norad;
+    p.satMeta      = _satMeta;
+    p.activeSeries = _activeSeries;
+    p.fillSeries   = _fillSeries;
+    p.activePreset = _activePreset;
+    p.view         = _view;
+    p.hoverIdx     = _hoverIdx;
+  }
+
+  // Load panel state → module vars (call after switching to new panel)
+  function _loadFromPanel(p) {
+    _canvas       = p.canvas;
+    _ctx2d        = p.ctx;
+    _points       = p.points;
+    _satname      = p.satname;
+    _norad        = p.norad;
+    _satMeta      = p.satMeta;
+    _activeSeries = p.activeSeries;
+    _fillSeries   = p.fillSeries;
+    _activePreset = p.activePreset;
+    _view         = p.view;
+    _hoverIdx     = -1;
+    _dragging     = false;
+  }
+
+  function _switchToPanel(idx) {
+    if (idx === _activePanelIdx || idx >= _panels.length) return;
+    _saveActiveToPanel(_panels[_activePanelIdx]);
+    _activePanelIdx = idx;
+    _loadFromPanel(_panels[idx]);
+    _needRedraw = true;
+    _panels[idx].needRedraw = true;
+    _updatePanelFocus();
+  }
+
+  function _updatePanelFocus() {
+    _panels.forEach((p, i) => {
+      if (!p.el) return;
+      p.el.style.outline = i === _activePanelIdx
+        ? `2px solid ${C.blue}` : `1px solid ${C.border}`;
+      if (p.indicator) p.indicator.style.background = i === _activePanelIdx ? C.blue : C.muted;
+    });
+    const ap = _panels[_activePanelIdx];
+    const label = document.getElementById('plots-sat-label');
+    if (label && ap) label.textContent = ap.norad ? `— ${ap.satname || ap.norad} (#${ap.norad})` : '';
+    updateZoomButton();
+  }
+
+  function _syncActivePanelUI() {
+    const ap = _panels[_activePanelIdx];
+    if (!ap) return;
+    if (ap.miniSat) ap.miniSat.value = _satname || _norad || '';
+    const label = document.getElementById('plots-sat-label');
+    if (label) label.textContent = _norad ? `— ${_satname} (#${_norad})` : '';
+  }
+
+  function _setLayout(n) {
+    if (_panelCount === n) return;
+    _saveActiveToPanel(_panels[_activePanelIdx]);
+    _panelCount = n;
+    const grid = document.getElementById('plots-canvas-grid');
+    if (!grid) return;
+    grid.style.gridTemplateColumns = n >= 2 ? '1fr 1fr' : '1fr';
+    grid.style.gridTemplateRows    = n >= 4 ? '1fr 1fr' : '1fr';
+    _panels.forEach((p, i) => {
+      if (p.el) p.el.style.display = i < n ? 'flex' : 'none';
+    });
+    if (_activePanelIdx >= n) {
+      _activePanelIdx = 0;
+      _loadFromPanel(_panels[0]);
+    }
+    _updatePanelFocus();
+    _updateLayoutButtons(n);
+    _panels.forEach((p, i) => { if (i < n) p.needRedraw = true; });
+    _needRedraw = true;
+  }
+
+  function _updateLayoutButtons(n) {
+    [1, 2, 4].forEach(k => {
+      const btn = document.getElementById(`plots-layout-${k}`);
+      if (!btn) return;
+      const active = k === n;
+      btn.style.background   = active ? C.blue + '33' : C.surface;
+      btn.style.borderColor  = active ? C.blue + '88' : C.border;
+      btn.style.color        = active ? C.blue : C.dim;
+    });
+  }
+
   /* ── Build overlay ── */
   function build() {
     if (_overlay) return;
@@ -823,6 +922,18 @@
       ),
       h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
         _buildSatSearch(h, loadSat),
+        h('div', { style: { width: '1px', height: '18px', background: C.border, margin: '0 2px' } }),
+        ...[1, 2, 4].map(n => h('button', {
+          id: `plots-layout-${n}`, title: `${n} panneau${n > 1 ? 'x' : ''}`,
+          onClick: () => _setLayout(n),
+          style: {
+            padding: '3px 8px', background: n === 1 ? C.blue + '33' : C.surface,
+            border: `1px solid ${n === 1 ? C.blue + '88' : C.border}`,
+            borderRadius: '4px', color: n === 1 ? C.blue : C.dim,
+            fontSize: '11px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600,
+          }
+        }, n === 1 ? '▪' : n === 2 ? '▪▪' : '⊞')),
+        h('div', { style: { width: '1px', height: '18px', background: C.border, margin: '0 2px' } }),
         h('button', { id: 'plots-reset-zoom-btn', onClick: resetZoom, style: {
           padding: '4px 10px', background: C.yellow + '22', border: `1px solid ${C.yellow}44`,
           borderRadius: '4px', color: C.yellow, fontSize: '11px', fontWeight: 600,
@@ -914,49 +1025,157 @@
       fontSize: '10px', cursor: 'pointer', fontFamily: 'inherit'
     }}, '↻ Refresh'));
 
-    /* Canvas area */
-    const canvasWrap = h('div', { id: 'plots-canvas-wrap', style: {
-      flex: 1, position: 'relative', overflow: 'hidden', background: C.bg
+    /* ── Multi-panel canvas grid ── */
+    const canvasGrid = h('div', { id: 'plots-canvas-grid', style: {
+      flex: 1, display: 'grid', overflow: 'hidden',
+      gridTemplateColumns: '1fr', gridTemplateRows: '1fr',
     }});
-    _canvas = h('canvas', { id: 'plots-canvas', style: {
-      width: '100%', height: '100%', display: 'block', cursor: 'crosshair'
-    }});
-    canvasWrap.appendChild(_canvas);
-    canvasWrap.appendChild(h('div', { id: 'plots-status', style: {
-      position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-      color: C.dim, fontSize: '13px', textAlign: 'center', pointerEvents: 'none', lineHeight: '1.8'
-    }}, 'Enter a NORAD ID and click Load,\nor select a satellite from the TLE catalog'));
 
-    // Zoom hint overlay
-    canvasWrap.appendChild(h('div', { id: 'plots-zoom-hint', style: {
-      position: 'absolute', bottom: '8px', right: '8px', color: C.muted,
-      fontSize: '9px', pointerEvents: 'none', letterSpacing: '0.5px'
-    }}, '🖱 wheel: zoom X  · Ctrl+wheel: zoom Y  · drag: pan  · dblclick: reset'));
+    // Pre-build 4 panel cells; show 1, 2, or 4 depending on layout
+    for (let pi = 0; pi < 4; pi++) {
+      /* Mini-header: indicator dot + satellite search + preset selector */
+      const indicator = h('div', { style: {
+        width: '6px', height: '6px', borderRadius: '50%', flexShrink: 0,
+        background: pi === 0 ? C.blue : C.muted, marginRight: '2px',
+      }});
 
-    body.append(sidebar, canvasWrap);
+      const miniSat = h('input', {
+        placeholder: 'Satellite / NORAD…',
+        style: {
+          flex: 1, background: 'none', border: 'none', outline: 'none',
+          color: C.text2, fontSize: '10px', fontFamily: 'inherit',
+          padding: '0 4px', minWidth: 0, cursor: 'text',
+        }
+      });
+
+      const presetSel = h('select', { style: {
+        background: C.surface, border: `1px solid ${C.border}`, color: C.text2,
+        fontSize: '10px', fontFamily: 'inherit', padding: '1px 2px',
+        cursor: 'pointer', maxWidth: '130px', borderRadius: '3px', outline: 'none',
+      }});
+      PRESETS.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id; opt.textContent = p.name;
+        presetSel.appendChild(opt);
+      });
+
+      const cellHeader = h('div', { style: {
+        display: 'flex', alignItems: 'center', gap: '4px', padding: '0 6px',
+        height: '24px', background: C.surface, borderBottom: `1px solid ${C.border}`,
+        flexShrink: 0, overflow: 'hidden',
+      }}, indicator, miniSat, presetSel);
+
+      /* Canvas container (fills remaining height in the cell) */
+      const canvasContainer = h('div', { style: {
+        flex: 1, position: 'relative', overflow: 'hidden', minHeight: 0,
+      }});
+      const cellCanvas = h('canvas', { style: {
+        width: '100%', height: '100%', display: 'block', cursor: 'crosshair',
+      }});
+      canvasContainer.appendChild(cellCanvas);
+
+      /* Status placeholder for panel 0 */
+      if (pi === 0) {
+        canvasContainer.appendChild(h('div', { id: 'plots-status', style: {
+          position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
+          color: C.dim, fontSize: '13px', textAlign: 'center',
+          pointerEvents: 'none', lineHeight: '1.8', userSelect: 'none',
+        }}, 'Enter a satellite name or NORAD,\nor select a preset from the sidebar'));
+        canvasContainer.appendChild(h('div', { id: 'plots-zoom-hint', style: {
+          position: 'absolute', bottom: '8px', right: '8px', color: C.muted,
+          fontSize: '9px', pointerEvents: 'none', letterSpacing: '0.5px',
+        }}, '🖱 wheel: zoom X  · Ctrl+wheel: zoom Y  · drag: pan  · dblclick: reset'));
+      }
+
+      /* Cell container */
+      const cell = h('div', { style: {
+        display: pi === 0 ? 'flex' : 'none', flexDirection: 'column', overflow: 'hidden',
+        outline: pi === 0 ? `2px solid ${C.blue}` : `1px solid ${C.border}`,
+        position: 'relative',
+      }}, cellHeader, canvasContainer);
+
+      /* Panel state object */
+      const panelState = {
+        idx: pi, el: cell, canvas: cellCanvas, ctx: cellCanvas.getContext('2d'),
+        indicator, miniSat, presetSel, needRedraw: true,
+        points: [], satname: '', norad: '', satMeta: null,
+        activeSeries: ['apogee','meanAlt','perigee'], fillSeries: 'meanAlt',
+        activePreset: 'altitude',
+        view: { tMin: null, tMax: null, yMin: null, yMax: null },
+        hoverIdx: -1,
+      };
+      _panels.push(panelState);
+
+      /* Activate on mousedown (before drag) */
+      cell.addEventListener('mousedown', () => { if (pi !== _activePanelIdx) _switchToPanel(pi); });
+
+      /* Mini satellite search */
+      let _miniTimer = null;
+      miniSat.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        clearTimeout(_miniTimer);
+        const q = miniSat.value.trim();
+        if (!q) return;
+        if (pi !== _activePanelIdx) _switchToPanel(pi);
+        if (/^\d+$/.test(q)) { loadSat(q); return; }
+        fetch(`/api/tles/search?q=${encodeURIComponent(q)}&limit=1`)
+          .then(r => r.json())
+          .then(res => { if (res.length) loadSat(res[0].satnum, res[0].name); })
+          .catch(() => {});
+      });
+
+      /* Preset selector */
+      presetSel.addEventListener('change', () => {
+        if (pi !== _activePanelIdx) _switchToPanel(pi);
+        const p = PRESETS.find(p => p.id === presetSel.value);
+        if (p) applyPreset(p);
+      });
+
+      /* Pointer events — only process if this is the active panel */
+      cellCanvas.addEventListener('pointermove', e => {
+        if (pi === _activePanelIdx) onPointerMove(e);
+      });
+      cellCanvas.addEventListener('pointerdown', e => {
+        if (pi !== _activePanelIdx) _switchToPanel(pi);
+        onPointerDown(e);
+      });
+      cellCanvas.addEventListener('pointerup', onPointerUp);
+      cellCanvas.addEventListener('pointercancel', onPointerUp);
+      cellCanvas.addEventListener('mouseleave', () => {
+        if (pi === _activePanelIdx && !_dragging) { _hoverIdx = -1; _needRedraw = true; }
+      });
+      cellCanvas.addEventListener('wheel', e => {
+        if (pi !== _activePanelIdx) _switchToPanel(pi);
+        onWheel(e);
+      }, { passive: false });
+      cellCanvas.addEventListener('dblclick', () => {
+        if (pi !== _activePanelIdx) _switchToPanel(pi);
+        resetZoom();
+      });
+
+      /* Per-canvas resize observer */
+      const ro = new ResizeObserver(() => {
+        const dpr = window.devicePixelRatio || 1;
+        const cw = cellCanvas.clientWidth, ch = cellCanvas.clientHeight;
+        if (!cw || !ch) return;
+        cellCanvas.width  = cw * dpr;
+        cellCanvas.height = ch * dpr;
+        panelState.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (pi === _activePanelIdx) _needRedraw = true;
+        else panelState.needRedraw = true;
+      });
+      ro.observe(canvasContainer);
+
+      canvasGrid.appendChild(cell);
+    }
+
+    /* Point module vars at panel 0 (active by default) */
+    _loadFromPanel(_panels[0]);
+
+    body.append(sidebar, canvasGrid);
     panel.append(header, body);
     _overlay.appendChild(panel);
     document.body.appendChild(_overlay);
-
-    _ctx2d = _canvas.getContext('2d');
-
-    // Pointer events (mouse + touch unified)
-    _canvas.addEventListener('pointermove', onPointerMove);
-    _canvas.addEventListener('pointerdown', onPointerDown);
-    _canvas.addEventListener('pointerup', onPointerUp);
-    _canvas.addEventListener('pointercancel', onPointerUp);
-    _canvas.addEventListener('mouseleave', () => { if (!_dragging) { _hoverIdx = -1; _needRedraw = true; } });
-    _canvas.addEventListener('wheel', onWheel, { passive: false });
-    _canvas.addEventListener('dblclick', resetZoom);
-
-    const ro = new ResizeObserver(() => {
-      const dpr = window.devicePixelRatio || 1;
-      _canvas.width  = _canvas.clientWidth  * dpr;
-      _canvas.height = _canvas.clientHeight * dpr;
-      _ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
-      _needRedraw = true;
-    });
-    ro.observe(canvasWrap);
 
     _overlay.addEventListener('click', e => { if (e.target === _overlay) close(); });
 
@@ -1355,6 +1574,9 @@
       const cb = document.querySelector(`#plots-builder input[data-param="${key}"]`);
       if (cb) cb.checked = true;
     });
+    // Sync active panel's preset selector
+    const ap = _panels[_activePanelIdx];
+    if (ap && ap.presetSel) ap.presetSel.value = p.id;
     _needRedraw = true;
   }
 
@@ -1424,9 +1646,8 @@
     _norad   = String(norad);
     _satname = name || _norad;
     _satMeta = null;
-    const label  = document.getElementById('plots-sat-label');
+    _syncActivePanelUI();  // update mini-header + sat label
     const status = document.getElementById('plots-status');
-    if (label)  label.textContent  = `— ${_satname} (#${_norad})`;
     if (status) { status.textContent = 'Loading TLE history…'; status.style.color = C.dim; }
 
     // Fetch satellite metadata for threat score computation (non-blocking)
@@ -1479,7 +1700,41 @@
   function startLoop() {
     function loop() {
       _raf = requestAnimationFrame(loop);
-      if (_needRedraw) { _needRedraw = false; draw(); }
+
+      // Draw active panel (module vars already point to it)
+      if (_needRedraw && _canvas && _canvas.clientWidth) {
+        _needRedraw = false;
+        draw();
+      }
+
+      // Draw inactive panels (swap state temporarily)
+      for (let i = 0; i < _panels.length; i++) {
+        if (i === _activePanelIdx) continue;
+        const p = _panels[i];
+        if (!p.needRedraw || !p.canvas.clientWidth) continue;
+        p.needRedraw = false;
+        // Snapshot active panel module vars
+        const snap = {
+          canvas: _canvas, ctx: _ctx2d, points: _points,
+          satname: _satname, norad: _norad, satMeta: _satMeta,
+          activeSeries: _activeSeries, fillSeries: _fillSeries,
+          activePreset: _activePreset, view: _view,
+          hoverIdx: _hoverIdx, dragging: _dragging,
+        };
+        // Load inactive panel into module vars for draw
+        _canvas       = p.canvas; _ctx2d = p.ctx; _points = p.points;
+        _satname      = p.satname; _norad = p.norad; _satMeta = p.satMeta;
+        _activeSeries = p.activeSeries; _fillSeries = p.fillSeries;
+        _activePreset = p.activePreset; _view = p.view;
+        _hoverIdx     = -1; _dragging = false;
+        draw();
+        // Restore active panel
+        _canvas       = snap.canvas; _ctx2d = snap.ctx; _points = snap.points;
+        _satname      = snap.satname; _norad = snap.norad; _satMeta = snap.satMeta;
+        _activeSeries = snap.activeSeries; _fillSeries = snap.fillSeries;
+        _activePreset = snap.activePreset; _view = snap.view;
+        _hoverIdx     = snap.hoverIdx; _dragging = snap.dragging;
+      }
     }
     _raf = requestAnimationFrame(loop);
   }
@@ -1492,21 +1747,31 @@
     document.body.style.overflow = 'hidden';
 
     // Reset zoom when opening a new satellite
+    // Reset zoom on active panel when opening a new satellite
     if (norad && norad !== _norad) {
       _view = { tMin: null, tMax: null, yMin: null, yMax: null };
+      if (_panels[_activePanelIdx]) _panels[_activePanelIdx].view = _view;
       updateZoomButton();
     }
 
+    // Trigger initial resize for all visible panels
     setTimeout(() => {
-      const dpr = window.devicePixelRatio || 1;
-      _canvas.width  = _canvas.clientWidth  * dpr;
-      _canvas.height = _canvas.clientHeight * dpr;
-      _ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
-      _needRedraw = true;
+      _panels.forEach((p, i) => {
+        if (i >= _panelCount) return;
+        const dpr = window.devicePixelRatio || 1;
+        const cw = p.canvas.clientWidth, ch = p.canvas.clientHeight;
+        if (!cw || !ch) return;
+        p.canvas.width  = cw * dpr;
+        p.canvas.height = ch * dpr;
+        p.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (i === _activePanelIdx) { _canvas = p.canvas; _ctx2d = p.ctx; _needRedraw = true; }
+        else p.needRedraw = true;
+      });
     }, 50);
 
     startLoop();
     applyPreset(PRESETS[0]);
+    _updateLayoutButtons(_panelCount);
 
     if (norad) {
       const inp = document.getElementById('plots-norad-input');

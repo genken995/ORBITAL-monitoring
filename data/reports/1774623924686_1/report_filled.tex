@@ -1,0 +1,1374 @@
+\documentclass[a4paper,10pt]{article}
+
+\usepackage[a4paper,landscape,top=1.5cm,bottom=1.5cm,left=1.2cm,right=1.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[english]{babel}
+\usepackage[table,dvipsnames]{xcolor}
+
+\definecolor{riskVeryLow}  {HTML}{DDEEFF}
+\definecolor{riskLow}      {HTML}{D5F0D5}
+\definecolor{riskMedium}   {HTML}{FFF3CC}
+\definecolor{riskHigh}     {HTML}{FFD6CC}
+\definecolor{riskVeryHigh} {HTML}{FF9999}
+\definecolor{headerBg}     {HTML}{1F3864}
+\definecolor{headerFg}     {HTML}{FFFFFF}
+\definecolor{rowAlt}       {HTML}{F2F7FF}
+\definecolor{accentBlue}   {HTML}{2E75B6}
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{pdflscape}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{parskip}
+\usepackage{enumitem}
+\usepackage{etoolbox}
+\usepackage{hyperref}
+\hypersetup{colorlinks=false,hidelinks}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+
+\usepackage{titlesec}
+\titleformat{\section}
+  {\large\bfseries\color{accentBlue}}{\thesection.}{0.5em}{}
+  [\textcolor{accentBlue}{\titlerule[0.6pt]}]
+\titleformat{\subsection}
+  {\normalsize\bfseries\color{accentBlue}}{\thesubsection}{0.5em}{}
+\setcounter{secnumdepth}{2}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+\newcommand{\flag}[1]{%
+  \IfFileExists{flags/#1.png}%
+    {\includegraphics[height=0.4cm]{flags/#1.png}}%
+    {\texttt{\footnotesize #1}}}
+
+\newcommand{\orbit}[7]{%
+  \textbf{#1} #2$\times$#3\,km\\
+  $\uparrow$#4\,--\,$\downarrow$#5\\
+  #6\;#7}
+
+\newcommand{\orbitLEO}[5]{%
+  \textbf{LEO} #2$\times$#3\,km\\
+  $i$ = #1$^{\circ}$\\
+  #4\;#5}
+
+\newcommand{\riskCell}[1]{%
+  \ifstrequal{#1}{Very low risk of collision}{\cellcolor{riskVeryLow}}{}%
+  \ifstrequal{#1}{Low risk of collision}{\cellcolor{riskLow}}{}%
+  \ifstrequal{#1}{Medium risk of collision}{\cellcolor{riskMedium}}{}%
+  \ifstrequal{#1}{High risk of collision}{\cellcolor{riskHigh}}{}%
+  \ifstrequal{#1}{Very high risk of collision}{\cellcolor{riskVeryHigh}}{}%
+  \ifstrequal{#1}{Very low risk of conjunction}{\cellcolor{riskVeryLow}}{}%
+  \ifstrequal{#1}{Low risk of conjunction}{\cellcolor{riskLow}}{}%
+  \ifstrequal{#1}{Medium risk of conjunction}{\cellcolor{riskMedium}}{}%
+  \ifstrequal{#1}{High risk of conjunction}{\cellcolor{riskHigh}}{}%
+  \ifstrequal{#1}{Very high risk of conjunction}{\cellcolor{riskVeryHigh}}{}%
+  \textbf{#1}}
+
+\newcommand{\unk}{\textit{UNK}}
+\newcommand{\thdr}[1]{\cellcolor{headerBg}\color{headerFg}\bfseries\small #1}
+
+\newcommand{\orbPlots}[3]{%
+  \begin{minipage}[t]{0.48\textwidth}
+    \textbf{Orbital parameters and delta v -- #1}\\[2pt]
+    \IfFileExists{plots/#2_orbit.png}%
+      {\includegraphics[width=\textwidth]{plots/#2_orbit.png}}%
+      {\fbox{\parbox{\textwidth}{\centering\small[Orbit plot: #2]}}}\\[2pt]
+    \IfFileExists{plots/#2_deltav.png}%
+      {\includegraphics[width=\textwidth]{plots/#2_deltav.png}}%
+      {\fbox{\parbox{\textwidth}{\centering\small[Delta-v plot: #2]}}}\\[2pt]
+    \textbf{Orbital status : controlled / Attitude status : controlled}
+  \end{minipage}}
+
+\begin{document}
+\pagestyle{plain}
+
+\noindent
+\textbf{QG A, 26.03.2026}
+
+\bigskip
+\begin{center}
+{\large\bfseries
+  Conjunction risks and space situational awareness report for\\[4pt]
+  FOSSASAT-2E19 / 2E18 / 2E20 / 2E21 / 2E24\\[4pt]
+  \normalsize (reference time: 26.03.2026 0000 UTC)
+}
+\end{center}
+
+\bigskip\bigskip
+
+\section{Force protection assessment}
+
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.3}
+
+\begin{longtable}{|L{2.0cm}|L{3.2cm}|L{2.0cm}|C{1.0cm}|C{1.0cm}|L{3.8cm}|C{1.4cm}|C{2.0cm}|L{3.0cm}|}
+
+\hline
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\(kg)} &
+\thdr{Span\\(m)} &
+\thdr{Current orbit} &
+\thdr{Current bc\\(kg/m\textsuperscript{2})*} &
+\thdr{Date of re-entry} &
+\thdr{Notes} \\
+\hline
+\endfirsthead
+
+\hline
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\(kg)} &
+\thdr{Span\\(m)} &
+\thdr{Current orbit} &
+\thdr{Current bc\\(kg/m\textsuperscript{2})*} &
+\thdr{Date of re-entry} &
+\thdr{Notes} \\
+\hline
+\endhead
+
+\hline
+\endfoot
+
+FOSSA \newline \flag{ES} &
+\textbf{FOSSASAT-2E19}\\2025-009BV / 62676\\SATCOM, COM &
+Operational\\operating &
+2 &
+1.2 &
+\orbit{SSO}{501}{507}{2245}{1045}{2026-03-17}{1102} &
+172 &
+2038-05-11\\\phantom{x}$\pm$\,3 years &
+Alternative name:\\WISeSAT 3  \\
+\hline
+
+FOSSA \newline \flag{ES} &
+\textbf{FOSSASAT-2E18}\\2025-009CF / 62686\\SATCOM, COM &
+Operational\\operating &
+2 &
+1.2 &
+\orbit{SSO}{501}{507}{2246}{1046}{2026-03-17}{1124} &
+163 &
+2037-11-11\\\phantom{x}$\pm$\,3 years &
+ \\
+\hline
+
+FOSSA \newline \flag{ES} &
+\textbf{FOSSASAT-2E20}\\2025-009DN / 63003\\SATCOM, COM &
+Operational\\operating &
+2 &
+1.2 &
+\orbit{SSO}{483}{485}{2235}{1035}{2026-03-17}{1517} &
+62 &
+2029-10-12\\\phantom{x}$\pm$\,10.7 months &
+ \\
+\hline
+
+FOSSA \newline \flag{ES} &
+\textbf{FOSSASAT-2E21}\\2025-135J / 64536\\SATCOM, COM &
+Operational\\operating &
+4 &
+1.2 &
+\orbit{SSO}{504}{511}{0107}{0137}{2026-03-17}{1941} &
+144 &
+2037-04-10\\\phantom{x}$\pm$\,2.8 years &
+Alternative name:\\WISeSAT 4  \\
+\hline
+
+FOSSA \newline \flag{ES} &
+\textbf{FOSSASAT-2E24}\\2025-276DV / 66780\\SATCOM, COM &
+Operational\\Positioning &
+0.5 &
+0.35 &
+\orbit{SSO}{507}{516}{2226}{1026}{2026-03-17}{2111} &
+124 &
+2036-08-18\\\phantom{x}$\pm$\,2.6 years &
+Alternative name:\\WISeSAT 5  \\
+\hline
+
+\end{longtable}
+
+\bigskip
+
+\noindent
+\orbPlots{FOSSASAT-2E19}{62676}{62676}\hfill
+\orbPlots{FOSSASAT-2E18}{62686}{62686}
+
+\bigskip
+\orbPlots{FOSSASAT-2E20}{63003}{63003}\hfill
+\orbPlots{FOSSASAT-2E21}{64536}{64536}
+
+\bigskip
+\begin{center}
+\orbPlots{FOSSASAT-2E24}{66780}{66780}
+\end{center}
+
+\newpage
+\section{Future potential collisions (next 7 days)}
+
+\subsection{FOSSASAT-2E19}
+\begin{longtable}{|L{2.2cm}|L{1.6cm}|L{2.8cm}|L{1.8cm}|C{0.7cm}|C{0.7cm}|L{1.5cm}|C{1.6cm}|L{3.0cm}|C{1.6cm}|C{1.0cm}|C{1.0cm}|C{1.8cm}|}
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Operational /\\activity status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Min Range\\km} &
+\thdr{Rel.~Velocity\\km/s} &
+\thdr{Probability of\\collision\\Ppm (per million)} \\
+\hline
+\endfirsthead
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Operational /\\activity status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Min Range\\km} &
+\thdr{Rel.~Velocity\\km/s} &
+\thdr{Probability of\\collision\\Ppm (per million)} \\
+\hline
+\endhead
+\hline\endfoot
+
+\riskCell{Low risk of collision} &
+Nara Space\newline\flag{KR} &
+\textbf{OBSERVER-1B}\\2025-276DK / 66771\\IMINT OPT, COM &
+Operational\\Operating &
+24 &
+\unk &
+UNK &
+UNK &
+\orbit{SSO}{505}{508}{2227}{1027}{2026-03-17}{1055} &
+2026-03-25\\02:38:06 &
+3.6 &
+0.6 &
+0.17 \\
+\hline
+
+\riskCell{Low risk of collision} &
+RUS\newline\flag{RU} &
+\textbf{KANOPUS-V-IK}\\2017-042A / 42825\\IMINT OPT, GOV &
+Operational\\Operating &
+473 &
+\unk &
+Electric &
+2026-03-17 &
+\orbit{SSO}{497}{499}{1115}{2315}{2026-03-17}{2116} &
+2026-03-24\\00:51:07 &
+3.6 &
+15.1 &
+0.08 \\
+\hline
+
+\end{longtable}
+
+\noindent
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/62676_col_overview1.png}
+    {\includegraphics[width=\textwidth]{plots/62676_col_overview1.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 1 62676]}}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/62676_col_overview2.png}
+    {\includegraphics[width=\textwidth]{plots/62676_col_overview2.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 2 62676]}}}
+\end{minipage}
+
+\bigskip
+
+\subsection{FOSSASAT-2E18}
+\begin{longtable}{|L{2.2cm}|L{1.6cm}|L{2.8cm}|L{1.8cm}|C{0.7cm}|C{0.7cm}|L{1.5cm}|C{1.6cm}|L{3.0cm}|C{1.6cm}|C{1.0cm}|C{1.0cm}|C{1.8cm}|}
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Operational /\\activity status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Min Range\\km} &
+\thdr{Rel.~Velocity\\km/s} &
+\thdr{Probability of\\collision\\Ppm (per million)} \\
+\hline
+\endfirsthead
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Operational /\\activity status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Min Range\\km} &
+\thdr{Rel.~Velocity\\km/s} &
+\thdr{Probability of\\collision\\Ppm (per million)} \\
+\hline
+\endhead
+\hline\endfoot
+
+\riskCell{Low risk of collision} &
+Planet\newline\flag{US} &
+\textbf{FLOCK 4H 13}\\2025-276BC / 66716\\IMINT OPT, COM &
+Operational\\Operating &
+5 &
+0.7 &
+Drag &
+None &
+\orbit{SSO}{507}{508}{2227}{1027}{2026-03-18}{0046} &
+2026-03-25\\17:13:36 &
+4 &
+0.6 &
+0.026 \\
+\hline
+
+\riskCell{Low risk of collision} &
+Planet\newline\flag{US} &
+\textbf{FLOCK 4H 2}\\2025-276AR / 66705\\IMINT OPT, COM &
+Operational\\Operating &
+5 &
+0.7 &
+Drag &
+None &
+\orbit{SSO}{507}{507}{2226}{1026}{2026-03-18}{0046} &
+2026-03-23\\02:03:03 &
+3 &
+0.6 &
+0.07 \\
+\hline
+
+\riskCell{Low risk of collision} &
+Tomorrow.io\newline\flag{US} &
+\textbf{TOMORROW-S6}\\2025-052R / 63225\\MET, COM &
+Operational\\Operating &
+11 &
+\unk &
+UNK &
+UNK &
+\orbit{SSO}{496}{506}{1023}{2223}{2026-03-17}{0436} &
+2026-03-24\\11:42:07 &
+3.5 &
+15.1 &
+0.14 \\
+\hline
+
+\end{longtable}
+
+\noindent
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/62686_col_overview1.png}
+    {\includegraphics[width=\textwidth]{plots/62686_col_overview1.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 1 62686]}}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/62686_col_overview2.png}
+    {\includegraphics[width=\textwidth]{plots/62686_col_overview2.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 2 62686]}}}
+\end{minipage}
+
+\bigskip
+
+\subsection{FOSSASAT-2E20}
+\begin{longtable}{|L{2.2cm}|L{1.6cm}|L{2.8cm}|L{1.8cm}|C{0.7cm}|C{0.7cm}|L{1.5cm}|C{1.6cm}|L{3.0cm}|C{1.6cm}|C{1.0cm}|C{1.0cm}|C{1.8cm}|}
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Operational /\\activity status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Min Range\\km} &
+\thdr{Rel.~Velocity\\km/s} &
+\thdr{Probability of\\collision\\Ppm (per million)} \\
+\hline
+\endfirsthead
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Operational /\\activity status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Min Range\\km} &
+\thdr{Rel.~Velocity\\km/s} &
+\thdr{Probability of\\collision\\Ppm (per million)} \\
+\hline
+\endhead
+\hline\endfoot
+
+\riskCell{Low risk of collision} &
+DZA\newline\flag{DZ} &
+\textbf{ALSAT 3A}\\2026-009A / 67474\\IMINT OPT, GOV &
+Operational\\Operating &
+\unk &
+\unk &
+UNK &
+2026-01-25 &
+\orbit{SSO}{486}{507}{2224}{1024}{2026-03-17}{1941} &
+2026-03-22\\18:20:34 &
+4.1 &
+0.4 &
+0.03 \\
+\hline
+
+\riskCell{Low risk of collision} &
+USA\newline\flag{US} &
+\textbf{TECHEDSAT-22 (TBC)}\\2025-009BT / 62674\\S\&T, GOV &
+Operational\\Operating &
+\unk &
+\unk &
+UNK &
+UNK &
+\orbit{SSO}{479}{484}{2257}{1057}{2026-03-17}{1210} &
+2026-03-20\\01:51:23 &
+1.9 &
+0.7 &
+0.12 \\
+\hline
+
+\riskCell{Low risk of collision} &
+PIESAT\newline\flag{CN} &
+\textbf{PIESAT-2 04 (TBC)}\\2024-203D / 61872\\IMINT RAD, COM &
+Operational\\Operating &
+270 &
+\unk &
+UNK &
+2026-01-05 &
+\orbit{SSO}{482}{496}{2208}{0108}{2026-03-17}{1955} &
+2026-03-20\\19:57:03 &
+1.9 &
+0.9 &
+0.52 \\
+\hline
+
+\riskCell{Low risk of collision} &
+RUS\newline\flag{RU} &
+\textbf{COSMOS 2251 DEB}\\1993-036BK\\(debris) &
+Debris\\\unk &
+\unk &
+\unk &
+UNK &
+UNK &
+\orbitLEO{74.08}{484}{507}{2026-03-18}{0235} &
+2026-03-19\\03:14:44 &
+2.3 &
+15.1 &
+0.1 \\
+\hline
+
+\riskCell{High risk of collision} &
+Amazon\newline\flag{US} &
+\textbf{KUIPER-00175}\\2025-301C / 67135\\SATCOM, COM &
+Operational\\Positioning &
+553 &
+16.7 &
+Electric &
+2026-03-14 &
+\orbitLEO{51.88}{484}{487}{2026-03-17}{2000} &
+2026-03-23\\01:08:28 &
+0.5 &
+14.5 &
+15.9 \\
+\hline
+
+\end{longtable}
+
+\noindent
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/63003_col_overview1.png}
+    {\includegraphics[width=\textwidth]{plots/63003_col_overview1.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 1 63003]}}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/63003_col_overview2.png}
+    {\includegraphics[width=\textwidth]{plots/63003_col_overview2.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 2 63003]}}}
+\end{minipage}
+
+\bigskip
+
+\subsection{FOSSASAT-2E21}
+\begin{longtable}{|L{2.2cm}|L{1.6cm}|L{2.8cm}|L{1.8cm}|C{0.7cm}|C{0.7cm}|L{1.5cm}|C{1.6cm}|L{3.0cm}|C{1.6cm}|C{1.0cm}|C{1.0cm}|C{1.8cm}|}
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Operational /\\activity status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Min Range\\km} &
+\thdr{Rel.~Velocity\\km/s} &
+\thdr{Probability of\\collision\\Ppm (per million)} \\
+\hline
+\endfirsthead
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Operational /\\activity status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Min Range\\km} &
+\thdr{Rel.~Velocity\\km/s} &
+\thdr{Probability of\\collision\\Ppm (per million)} \\
+\hline
+\endhead
+\hline\endfoot
+
+\riskCell{Low risk of collision} &
+Spetsialny Tekhn. Center\newline\flag{RU} &
+\textbf{ANSAT-1 (TBC)}\\2025-313Q / 67262\\S\&T, CIV &
+Operational\\Operating &
+\unk &
+\unk &
+UNK &
+UNK &
+\orbit{SSO}{490}{509}{2230}{1030}{2026-03-17}{1948} &
+2026-03-19\\22:40:27 &
+3 &
+5.1 &
+0.34 \\
+\hline
+
+\riskCell{Medium risk of collision} &
+CHN\newline\flag{CN} &
+\textbf{ZIYUAN 3-3 (ZY 3-3)}\\2020-051A / 45939\\IMINT OPT, GOV &
+Operational\\Operating &
+2630 &
+7.529 &
+UNK &
+2026-02-27 &
+\orbit{SSO}{499}{504}{2208}{0108}{2026-03-17}{1952} &
+2026-03-22\\15:28:42 &
+1.72 &
+5.8 &
+3.5 \\
+\hline
+
+\end{longtable}
+
+\noindent
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/64536_col_overview1.png}
+    {\includegraphics[width=\textwidth]{plots/64536_col_overview1.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 1 64536]}}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/64536_col_overview2.png}
+    {\includegraphics[width=\textwidth]{plots/64536_col_overview2.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 2 64536]}}}
+\end{minipage}
+
+\bigskip
+
+\subsection{FOSSASAT-2E24}
+\begin{longtable}{|L{2.2cm}|L{1.6cm}|L{2.8cm}|L{1.8cm}|C{0.7cm}|C{0.7cm}|L{1.5cm}|C{1.6cm}|L{3.0cm}|C{1.6cm}|C{1.0cm}|C{1.0cm}|C{1.8cm}|}
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Operational /\\activity status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Min Range\\km} &
+\thdr{Rel.~Velocity\\km/s} &
+\thdr{Probability of\\collision\\Ppm (per million)} \\
+\hline
+\endfirsthead
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Operational /\\activity status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Min Range\\km} &
+\thdr{Rel.~Velocity\\km/s} &
+\thdr{Probability of\\collision\\Ppm (per million)} \\
+\hline
+\endhead
+\hline\endfoot
+
+\riskCell{Low risk of collision} &
+Novosibirsk University\newline\flag{RU} &
+\textbf{NORBI-2}\\2023-091P / 57179\\S\&T, CIV &
+Operational\\Operating &
+8 &
+\unk &
+UNK &
+None &
+\orbit{SSO}{507}{530}{2113}{0913}{2026-03-17}{2059} &
+2026-03-23\\02:33:11 &
+2.6 &
+2.4 &
+0.08 \\
+\hline
+
+\end{longtable}
+
+\noindent
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/66780_col_overview1.png}
+    {\includegraphics[width=\textwidth]{plots/66780_col_overview1.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 1 66780]}}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/66780_col_overview2.png}
+    {\includegraphics[width=\textwidth]{plots/66780_col_overview2.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 2 66780]}}}
+\end{minipage}
+
+\bigskip
+\newpage
+\section{Future potential conjunctions (next 7 days)}
+
+\subsection{FOSSASAT-2E19}
+\begin{longtable}{|L{2.4cm}|L{1.8cm}|L{2.8cm}|L{1.6cm}|C{0.7cm}|C{0.7cm}|L{1.4cm}|C{1.5cm}|L{3.0cm}|C{1.5cm}|C{1.4cm}|C{1.4cm}|C{1.0cm}|}
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Conjunction\\duration (s)} &
+\thdr{TCA relative\\speed (km/s)} &
+\thdr{Min Range\\km} \\
+\hline
+\endfirsthead
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Conjunction\\duration (s)} &
+\thdr{TCA relative\\speed (km/s)} &
+\thdr{Min Range\\km} \\
+\hline
+\endhead
+\hline\endfoot
+
+\riskCell{Very low risk of conjunction} &
+Pakistan Air University\newline\flag{PK} &
+\textbf{PAUSAT-1}\\2025-009AW / 62653\\IMINT OPT, CIV &
+Operational\\Operating &
+\unk &
+\unk &
+UNK &
+UNK &
+\orbit{SSO}{497}{498}{2250}{1050}{2026-03-17}{1911} &
+2026-03-25\\02:37:54 &
+703 &
+0.14 &
+9.2 \\
+\hline
+
+\riskCell{Very low risk of conjunction} &
+Nara Space\newline\flag{KR} &
+\textbf{OBSERVER-1B}\\2025-276DK / 66771\\IMINT OPT, COM &
+Operational\\Operating &
+24 &
+\unk &
+UNK &
+UNK &
+\orbit{SSO}{505}{508}{2227}{1027}{2026-03-17}{1055} &
+2026-03-25\\03:25:29 &
+163 &
+0.6 &
+7.6 \\
+\hline
+
+\riskCell{Medium risk of conjunction} &
+Planet\newline\flag{US} &
+\textbf{FLOCK 4H 14}\\2025-276BD / 66717\\IMINT OPT, COM &
+Operational\\Operating &
+5 &
+0.7 &
+Drag &
+None &
+\orbit{SSO}{506}{507}{2227}{1027}{2026-03-18}{0046} &
+2026-03-22\\20:09:01 &
+162 &
+0.6 &
+7.6 \\
+\hline
+
+\riskCell{Medium risk of conjunction} &
+TWN\newline\flag{TW} &
+\textbf{T-MICROSAT-1}\\2025-276DE / 66766\\IMINT OPT, GOV &
+Operational\\Operating &
+\unk &
+\unk &
+Electric &
+2026-01-07 &
+\orbit{SSO}{505}{508}{2227}{1027}{2026-03-17}{1057} &
+2026-03-23\\07:12:18 &
+159 &
+0.62 &
+7.1 \\
+\hline
+
+\end{longtable}
+
+\noindent
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/62676_conj_overview1.png}
+    {\includegraphics[width=\textwidth]{plots/62676_conj_overview1.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 1 62676]}}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/62676_conj_overview2.png}
+    {\includegraphics[width=\textwidth]{plots/62676_conj_overview2.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 2 62676]}}}
+\end{minipage}
+
+\bigskip
+
+\subsection{FOSSASAT-2E18}
+\begin{longtable}{|L{2.4cm}|L{1.8cm}|L{2.8cm}|L{1.6cm}|C{0.7cm}|C{0.7cm}|L{1.4cm}|C{1.5cm}|L{3.0cm}|C{1.5cm}|C{1.4cm}|C{1.4cm}|C{1.0cm}|}
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Conjunction\\duration (s)} &
+\thdr{TCA relative\\speed (km/s)} &
+\thdr{Min Range\\km} \\
+\hline
+\endfirsthead
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Conjunction\\duration (s)} &
+\thdr{TCA relative\\speed (km/s)} &
+\thdr{Min Range\\km} \\
+\hline
+\endhead
+\hline\endfoot
+
+\riskCell{Very low risk of conjunction} &
+Sitronics Group\newline\flag{RU} &
+\textbf{SITRO-AIS 62}\\2025-313BA / 67296\\ELINT / IMINT OPT, COM &
+Operational\\Operating &
+4 &
+\unk &
+UNK &
+None &
+\orbit{SSO}{490}{501}{2231}{1031}{2026-03-17}{1939} &
+2026-03-25\\17:13:30 &
+206 &
+0.5 &
+8 \\
+\hline
+
+\riskCell{Low risk of conjunction} &
+RUS\newline\flag{RU} &
+\textbf{POLITEKH YUNIVERS 6 (TBC)}\\2025-313X / 67269\\SIGINT / S\&T, DUAL &
+Operational\\Operating &
+\unk &
+1.5 &
+UNK &
+None &
+\orbit{SSO}{489}{508}{2231}{1031}{2026-03-17}{1929} &
+2026-03-23\\14:41:05 &
+199 &
+0.5 &
+7.7 \\
+\hline
+
+\riskCell{High risk of conjunction} &
+China Siwei\newline\flag{CN} &
+\textbf{SUPERVIEW NEO 3-02}\\2025-051A / 63208\\IMINT OPT, COM &
+Operational\\Operating &
+600 &
+0.5 &
+Chemical &
+2026-01-19 &
+\orbit{SSO}{494}{498}{2245}{1045}{2026-03-17}{2056} &
+2026-03-19\\07:21:23 &
+6256 &
+0.03 &
+16.7 \\
+\hline
+
+\end{longtable}
+
+\noindent
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/62686_conj_overview1.png}
+    {\includegraphics[width=\textwidth]{plots/62686_conj_overview1.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 1 62686]}}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/62686_conj_overview2.png}
+    {\includegraphics[width=\textwidth]{plots/62686_conj_overview2.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 2 62686]}}}
+\end{minipage}
+
+\bigskip
+
+\subsection{FOSSASAT-2E20}
+\begin{longtable}{|L{2.4cm}|L{1.8cm}|L{2.8cm}|L{1.6cm}|C{0.7cm}|C{0.7cm}|L{1.4cm}|C{1.5cm}|L{3.0cm}|C{1.5cm}|C{1.4cm}|C{1.4cm}|C{1.0cm}|}
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Conjunction\\duration (s)} &
+\thdr{TCA relative\\speed (km/s)} &
+\thdr{Min Range\\km} \\
+\hline
+\endfirsthead
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Conjunction\\duration (s)} &
+\thdr{TCA relative\\speed (km/s)} &
+\thdr{Min Range\\km} \\
+\hline
+\endhead
+\hline\endfoot
+
+\riskCell{Medium risk of conjunction} &
+EGY\newline\flag{EG} &
+\textbf{NEXSAT-1}\\2024-024E / 58921\\IMINT OPT, GOV &
+Operational\\Operating &
+67 &
+\unk &
+UNK &
+UNK &
+\orbit{SSO}{462}{476}{2226}{1026}{2026-03-17}{2026} &
+2026-03-23\\07:41:40 &
+334 &
+0.3 &
+8.1 \\
+\hline
+
+\riskCell{Medium risk of conjunction} &
+EGY\newline\flag{EG} &
+\textbf{HORUS 2}\\2023-032A / 55844\\IMINT OPT, GOV &
+Operational\\Operating &
+330 &
+4.0 &
+UNK &
+2026-03-12 &
+\orbit{SSO}{494}{497}{2235}{1035}{2026-03-17}{1943} &
+2026-03-22\\12:07:57 &
+4666 &
+0.03 &
+15.8 \\
+\hline
+
+\riskCell{High risk of conjunction} &
+CHN\newline\flag{CN} &
+\textbf{YAOGAN 35-01A}\\2021-101A / 49390\\SIGINT, MIL &
+Operational\\Operating &
+750 &
+5.0 &
+UNK &
+2025-05-01 &
+\orbitLEO{34.99}{486}{495}{2026-03-17}{1958} &
+2026-03-19\\13:45:47 &
+19841 &
+8.6 &
+4.1 \\
+\hline
+
+\end{longtable}
+
+\noindent
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/63003_conj_overview1.png}
+    {\includegraphics[width=\textwidth]{plots/63003_conj_overview1.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 1 63003]}}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/63003_conj_overview2.png}
+    {\includegraphics[width=\textwidth]{plots/63003_conj_overview2.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 2 63003]}}}
+\end{minipage}
+
+\bigskip
+
+\subsection{FOSSASAT-2E21}
+\begin{longtable}{|L{2.4cm}|L{1.8cm}|L{2.8cm}|L{1.6cm}|C{0.7cm}|C{0.7cm}|L{1.4cm}|C{1.5cm}|L{3.0cm}|C{1.5cm}|C{1.4cm}|C{1.4cm}|C{1.0cm}|}
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Conjunction\\duration (s)} &
+\thdr{TCA relative\\speed (km/s)} &
+\thdr{Min Range\\km} \\
+\hline
+\endfirsthead
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Conjunction\\duration (s)} &
+\thdr{TCA relative\\speed (km/s)} &
+\thdr{Min Range\\km} \\
+\hline
+\endhead
+\hline\endfoot
+
+\riskCell{Very low risk of conjunction} &
+PAK\newline\flag{PK} &
+\textbf{PRSC-E02 (TBC)}\\2026-027A / 67746\\IMINT OPT, GOV &
+Operational\\Operating &
+\unk &
+\unk &
+UNK &
+UNK &
+\orbit{SSO}{505}{520}{0201}{0141}{2026-03-17}{1929} &
+2026-03-25\\11:25:29 &
+55 &
+1.8 &
+9.3 \\
+\hline
+
+\riskCell{Very low risk of conjunction} &
+ARE\newline\flag{AE} &
+\textbf{MBZ-SAT}\\2025-009T / 62626\\IMINT OPT, GOV &
+Operational\\Operating &
+700 &
+\unk &
+UNK &
+2026-02-21 &
+\orbit{SSO}{508}{512}{2247}{1047}{2026-03-16}{2302} &
+2026-03-24\\16:28:21 &
+34 &
+4.6 &
+9.3 \\
+\hline
+
+\riskCell{Very low risk of conjunction} &
+FRA\newline\flag{FR} &
+\textbf{CO3D-03}\\2025-156B / 64900\\IMINT OPT, DUAL &
+Operational\\Operating &
+285 &
+\unk &
+Electric &
+2026-02-27 &
+\orbit{SSO}{504}{506}{2246}{1046}{2026-03-17}{1948} &
+2026-03-25\\23:17:37 &
+33 &
+4.6 &
+8.5 \\
+\hline
+
+\riskCell{Very low risk of conjunction} &
+IHI Corporation\newline\flag{JP} &
+\textbf{IHI-SAT 2}\\2025-276DL / 66772\\IMINT OPT, COM &
+Operational\\Operating &
+\unk &
+\unk &
+UNK &
+None &
+\orbit{SSO}{504}{507}{2227}{1027}{2026-03-17}{0401} &
+2026-03-25\\20:55:27 &
+28 &
+5.2 &
+7 \\
+\hline
+
+\end{longtable}
+
+\noindent
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/64536_conj_overview1.png}
+    {\includegraphics[width=\textwidth]{plots/64536_conj_overview1.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 1 64536]}}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/64536_conj_overview2.png}
+    {\includegraphics[width=\textwidth]{plots/64536_conj_overview2.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 2 64536]}}}
+\end{minipage}
+
+\bigskip
+
+\subsection{FOSSASAT-2E24}
+\begin{longtable}{|L{2.4cm}|L{1.8cm}|L{2.8cm}|L{1.6cm}|C{0.7cm}|C{0.7cm}|L{1.4cm}|C{1.5cm}|L{3.0cm}|C{1.5cm}|C{1.4cm}|C{1.4cm}|C{1.0cm}|}
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Conjunction\\duration (s)} &
+\thdr{TCA relative\\speed (km/s)} &
+\thdr{Min Range\\km} \\
+\hline
+\endfirsthead
+
+\hline
+\thdr{Assessment} &
+\thdr{User} &
+\thdr{Identification} &
+\thdr{Status} &
+\thdr{Mass\\kg} &
+\thdr{Span\\m} &
+\thdr{Propulsion} &
+\thdr{Date of last\\manoeuvre} &
+\thdr{Orbit} &
+\thdr{TCA\\UTC} &
+\thdr{Conjunction\\duration (s)} &
+\thdr{TCA relative\\speed (km/s)} &
+\thdr{Min Range\\km} \\
+\hline
+\endhead
+\hline\endfoot
+
+\riskCell{Very low risk of conjunction} &
+Planet\newline\flag{US} &
+\textbf{FLOCK 4H 9}\\2025-276AY / 66712\\IMINT OPT, COM &
+Operational\\Operating &
+5 &
+0.7 &
+Drag &
+None &
+\orbit{SSO}{507}{509}{2227}{1027}{2026-03-18}{0046} &
+2026-03-24\\14:56:01 &
+13117 &
+0.03 &
+5.9 \\
+\hline
+
+\riskCell{Very low risk of conjunction} &
+IHI Corporation\newline\flag{JP} &
+\textbf{IHI-SAT 2}\\2025-276DL / 66772\\IMINT OPT, COM &
+Operational\\Operating &
+\unk &
+\unk &
+UNK &
+None &
+\orbit{SSO}{504}{507}{2227}{1027}{2026-03-17}{0401} &
+2026-03-24\\12:31:28 &
+4935 &
+0.05 &
+18.7 \\
+\hline
+
+\riskCell{High risk of conjunction} &
+JPN\newline\flag{JP} &
+\textbf{AE5RB (TBC)}\\2025-276D / 66669\\IMINT RAD, GOV &
+Operational\\Operating &
+\unk &
+\unk &
+UNK &
+2026-01-20 &
+\orbit{SSO}{494}{502}{2226}{1026}{2026-03-17}{1331} &
+2026-03-21\\01:27:51 &
+4631 &
+0.02 &
+17.6 \\
+\hline
+
+\end{longtable}
+
+\noindent
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/66780_conj_overview1.png}
+    {\includegraphics[width=\textwidth]{plots/66780_conj_overview1.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 1 66780]}}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+  \textbf{General overview}\\
+  \IfFileExists{plots/66780_conj_overview2.png}
+    {\includegraphics[width=\textwidth]{plots/66780_conj_overview2.png}}
+    {\fbox{\parbox{\textwidth}{\centering\small[Overview 2 66780]}}}
+\end{minipage}
+
+\bigskip
+\newpage
+
+\section{Categorization of assessments according to their level of risk and threat}
+
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.4}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|C{0.4cm}|L{3.5cm}|L{5.5cm}|L{8.0cm}|}
+\hline
+\thdr{N\textdegree} & \thdr{Categorization of the risks} & \thdr{Parameters} & \thdr{Appreciation} \\
+\hline
+
+\rowcolor{riskVeryLow}
+\textbf{1} &
+\textbf{Very low risk of conjunction} &
+\begin{minipage}[t]{5.3cm}
+  \vspace{2pt}
+  Recurrent conjunctions: $<$100 km\\
+  Single approach: $<$50 km\\
+  Time of closest approach: $>$5 days
+  \vspace{2pt}
+\end{minipage} &
+Event with weak risk of orbital monitoring due to the uniqueness of the event and the relatively important freedom of action in time. \\
+\hline
+
+\rowcolor{riskLow}
+\textbf{2} &
+\textbf{Low risk of conjunction} &
+\begin{minipage}[t]{5.3cm}
+  \vspace{2pt}
+  Recurrent conjunctions: $<$100 km\\
+  Single approach: $<$50 km\\
+  Time of closest approach: $<$5 days
+  \vspace{2pt}
+\end{minipage} &
+Event(s) with potential risk of orbital monitoring due to the proximity of the approach, or the recurrence of the manoeuvre. \\
+\hline
+
+\rowcolor{riskMedium}
+\textbf{3} &
+\textbf{Medium risk of conjunction} &
+\begin{minipage}[t]{5.3cm}
+  \vspace{2pt}
+  Recurrent conjunctions: $<$100 km\\
+  Single approach: $<$20 km\\
+  Time of closest approach: $<$4 days
+  \vspace{2pt}
+\end{minipage} &
+Event(s) with relatively high risk of orbital monitoring due to the proximity of the approach(es) and the little freedom of action in time. \\
+\hline
+
+\rowcolor{riskHigh}
+\textbf{4} &
+\textbf{High risk of conjunction} &
+\begin{minipage}[t]{5.3cm}
+  \vspace{2pt}
+  Recurrent conjunctions: $<$50 km\\
+  Single approach: $<$20 km\\
+  Time of closest approach: $<$3 days
+  \vspace{2pt}
+\end{minipage} &
+Event(s) with high risk of orbital monitoring, tracking or interception of radio emissions. \\
+\hline
+
+\rowcolor{riskVeryHigh}
+\textbf{5} &
+\textbf{Very high risk of orbital monitoring, tracking or inspection} &
+\begin{minipage}[t]{5.3cm}
+  \vspace{2pt}
+  Recurrent conjunctions: $<$20 km\\
+  Time of closest approach: $<$2 days
+  \vspace{2pt}
+\end{minipage} &
+Events leading to orbital monitoring, inspection of the satellite or even docking to the satellite. \\
+\hline
+\end{tabular}
+\caption*{Conjunction risk categorisation}
+\end{table}
+
+\bigskip
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|C{0.4cm}|L{3.5cm}|L{5.5cm}|L{8.0cm}|}
+\hline
+\thdr{N\textdegree} & \thdr{Categorization of the risks} & \thdr{Parameters} & \thdr{Appreciation} \\
+\hline
+
+\rowcolor{riskVeryLow}
+\textbf{1} & \textbf{Very low risk of collision} &
+Probability of collision (Pc) $<$ 0.01 ppm &
+Low risk of collision with enough time to manoeuvre and avoid it. \\
+\hline
+
+\rowcolor{riskLow}
+\textbf{2} & \textbf{Low risk of collision} &
+0.01 ppm $\leq$ Pc $<$ 1 ppm &
+Low risk of collision with some time to manoeuvre and avoid it. \\
+\hline
+
+\rowcolor{riskMedium}
+\textbf{3} & \textbf{Medium risk of collision} &
+1 ppm $\leq$ Pc $<$ 10 ppm &
+Medium risk of collision with little time to manoeuvre. \\
+\hline
+
+\rowcolor{riskHigh}
+\textbf{4} & \textbf{High risk of collision} &
+10 ppm $\leq$ Pc $<$ 100 ppm &
+High risk of collision with little time to manoeuvre. Potential impact on the operational safety of the satellite. \\
+\hline
+
+\rowcolor{riskVeryHigh}
+\textbf{5} & \textbf{Very high risk of collision} &
+Pc $\geq$ 100 ppm &
+Very high risk of collision that may lead to the destruction of the satellite and may impact the functionality of the orbit. \\
+\hline
+\end{tabular}
+\caption*{Collision risk categorisation}
+\end{table}
+
+\bigskip
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|L{2.0cm}|L{18.0cm}|}
+\hline
+\rowcolor{headerBg}\color{headerFg}\bfseries *Annex &
+\color{headerFg}\bfseries Ballistic Coefficient (bc) \\
+\hline
+\textbf{bc} &
+The ballistic coefficient determines how strongly a satellite will be affected by
+atmospheric drag (the higher the bc the less the satellite is affected by drag).
+The data provided is an estimate based upon the mass and dimensions of the satellite
+and the current known orbit (Margin of error: 10\%). \\
+\hline
+\end{tabular}
+\end{table}
+
+\end{document}

@@ -124,7 +124,7 @@
 
   /* ── tab definitions ── */
   const TABS = [
-    { id: 'watchlists',     icon: '🎯', label: 'Watchlists' },
+    { id: 'watchlists',     icon: '👁', label: 'Watchlists' },
     { id: 'maneuvers',      icon: '↕',  label: 'Maneuvers' },
     { id: 'constellations', icon: '◎',  label: 'Constellations' },
     { id: 'screening',      icon: '⚡', label: 'Screening' },

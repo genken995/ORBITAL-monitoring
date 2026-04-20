@@ -320,6 +320,20 @@ class SitrepService {
   getLatest()  { return this.latest; }
 
   listArchive() {
+    // Primary: SQLite
+    const db = this.ctx.db;
+    if (db) {
+      try {
+        return db.getSitrepArchive().map(r => ({
+          id:          r.id,
+          generatedAt: r.generated_at,
+          threatLevel: r.threat_level,
+          // synthetic filename for backwards-compat with file-based routes
+          file: `sitrep-${r.generated_at.slice(0, 19).replace(/[:.]/g, '-')}.json`,
+        }));
+      } catch (_) {}
+    }
+    // Fallback: file listing
     try {
       return fs.readdirSync(this._archiveDir)
         .filter(f => f.endsWith('.json'))
@@ -332,15 +346,33 @@ class SitrepService {
     } catch (_) { return []; }
   }
 
-  getArchived(filename) {
+  getArchived(idOrFile) {
+    // Primary: SQLite by id (numeric)
+    const db = this.ctx.db;
+    if (db && /^\d+$/.test(String(idOrFile))) {
+      try {
+        const s = db.getSitrepById(Number(idOrFile));
+        if (s) return s;
+      } catch (_) {}
+    }
+    // Fallback: JSON file
     try {
-      const safe = path.basename(filename);
+      const safe = path.basename(String(idOrFile));
       return JSON.parse(fs.readFileSync(path.join(this._archiveDir, safe), 'utf8'));
     } catch (_) { return null; }
   }
 
   // ── Persistence ───────────────────────────────────────────────────────────────
   _loadLatest() {
+    // Primary: SQLite
+    const db = this.ctx.db;
+    if (db) {
+      try {
+        const s = db.getLatestSitrep();
+        if (s) { this.latest = s; return; }
+      } catch (e) { console.warn('[sitrep] SQLite load failed:', e.message); }
+    }
+    // Fallback: JSON file
     try {
       const file = path.join(this.ctx.DATA_PATHS.state, 'sitrep_latest.json');
       if (fs.existsSync(file)) {
@@ -350,29 +382,33 @@ class SitrepService {
   }
 
   _saveLatest(sitrep) {
+    // Primary: SQLite (inserts + prunes to 30 most recent)
+    const db = this.ctx.db;
+    if (db) {
+      try { db.saveSitrep(sitrep); } catch (e) { console.warn('[sitrep] SQLite save failed:', e.message); }
+    }
+    // Backup: JSON file
     try {
       fs.writeFileSync(
         path.join(this.ctx.DATA_PATHS.state, 'sitrep_latest.json'),
         JSON.stringify(sitrep, null, 2)
       );
-    } catch (e) { console.warn('[sitrep] Save failed:', e.message); }
+    } catch (_) {}
   }
 
   _archive(sitrep) {
+    // SQLite archiving is handled by saveSitrep() in _saveLatest().
+    // Keep JSON files as backup only.
     try {
-      // Use ISO date as filename, sanitised for filesystem
       const stamp = sitrep.generatedAt.slice(0, 19).replace(/[:.]/g, '-');
       const file  = path.join(this._archiveDir, `sitrep-${stamp}.json`);
       fs.writeFileSync(file, JSON.stringify(sitrep, null, 2));
-
-      // Prune: keep only MAX_ARCHIVE most recent files
       const files = fs.readdirSync(this._archiveDir)
         .filter(f => f.endsWith('.json'))
         .sort();
       if (files.length > MAX_ARCHIVE) {
-        for (const old of files.slice(0, files.length - MAX_ARCHIVE)) {
+        for (const old of files.slice(0, files.length - MAX_ARCHIVE))
           fs.unlink(path.join(this._archiveDir, old), () => {});
-        }
       }
     } catch (e) { console.warn('[sitrep] Archive failed:', e.message); }
   }

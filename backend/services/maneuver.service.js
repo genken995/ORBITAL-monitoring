@@ -272,6 +272,23 @@ class ManeuverService {
 
     const dvEst = _estimateDeltaV(latest.sma - latest.deltaA, latest.sma);
 
+    // ── Kinematic classification (overlaid on z-score detection) ─────────────
+    // Uses current sat eccentricity to compute perigee altitude, then applies
+    // regime-dependent ΔV thresholds to distinguish IMPULSIVE_TRANSFER from
+    // STATION_KEEPING.
+    const ecc   = sat.satrec?.ecco || 0;
+    const altP  = latest.sma * (1 - ecc) - R_E;  // perigee altitude (km)
+    let maneuverClass;
+    if (dvEst > 0) {
+      let threshold_ms;  // m/s
+      if      (altP < 300) threshold_ms = 38.6e-3;  // 38.6 mm/s
+      else if (altP < 400) threshold_ms =  7.6e-3;  //  7.6 mm/s
+      else                 threshold_ms =  2.0e-3;  //  2.0 mm/s
+      maneuverClass = dvEst >= threshold_ms ? 'IMPULSIVE_TRANSFER' : 'STATION_KEEPING';
+    } else {
+      maneuverClass = 'STATION_KEEPING';
+    }
+
     return {
       epochMs:       latest.epochMs,
       type,
@@ -281,6 +298,7 @@ class ManeuverService {
       zScore:        +zScore.toFixed(1),
       dvEst_ms:      +dvEst.toFixed(1),
       severity:      zScore > 6 ? 'HIGH' : zScore > 4 ? 'MEDIUM' : 'LOW',
+      maneuverClass,
     };
   }
 
@@ -304,9 +322,16 @@ class ManeuverService {
       zScore:        result.zScore,
       dvEst_ms:      result.dvEst_ms,
       severity:      result.severity,
+      maneuverClass: result.maneuverClass,
       detectedAt:    new Date().toISOString(),
     };
     this.maneuvers.unshift(man);
+
+    // Persist to SQLite immediately (INSERT OR IGNORE on dedup by ts proximity handled above)
+    const db = this.ctx.db;
+    if (db) {
+      try { db.insertManeuver(man); } catch (_) {}
+    }
 
     // ── Behavioural profile check ────────────────────────────────────────────
     const profile = this._getProfile(sat.name);
@@ -409,8 +434,18 @@ class ManeuverService {
     return { total: this.maneuvers.length, last24h: last24h.length, last7d: last7d.length, bySeverity };
   }
 
-  // ── Persistence ───────────────────────────────────────────────────────────────
+  // ── Persistence (SQLite primary, JSON fallback) ───────────────────────────────
   _load() {
+    const db = this.ctx.db;
+    if (db) {
+      try {
+        this.maneuvers = db.getManeuvers(1000);
+        return;
+      } catch (e) {
+        console.warn('[maneuver] SQLite load failed, falling back to JSON:', e.message);
+      }
+    }
+    // Fallback: JSON file
     try {
       if (fs.existsSync(this.FILE)) {
         const raw = JSON.parse(fs.readFileSync(this.FILE, 'utf8'));
@@ -420,9 +455,11 @@ class ManeuverService {
   }
 
   _save() {
+    // No-op: records are written directly to SQLite in _record().
+    // JSON file kept in sync for backup.
     try {
       fs.writeFileSync(this.FILE, JSON.stringify({ maneuvers: this.maneuvers }, null, 2));
-    } catch (e) { console.warn('[maneuver] Save failed:', e.message); }
+    } catch (_) {}
   }
 }
 

@@ -2,7 +2,32 @@
   "permissions": {
     "allow": [
       "WebFetch(domain:gpsjam.org)",
-      "Bash(pip install:*)"
+      "Bash(pip install:*)",
+      "Read(//home/benjamin/Downloads/**)",
+      "Bash(python3 build_report.py)",
+      "Bash(node -e \"const path=require\\(''path''\\); console.log\\(path.resolve\\(''/proj/data/state'', ''..'', ''reports''\\)\\)\")",
+      "Bash(node --check server.js)",
+      "Bash(node --check backend/services/report.service.js)",
+      "Bash(node --check backend/routes/reports.routes.js)",
+      "Bash(node --check backend/services/local-screening.service.js)",
+      "Bash(node --check backend/services/maneuver.service.js)",
+      "Bash(node --check backend/services/tles.service.js)",
+      "Bash(sqlite3 /home/benjamin/Documents/ORBITAL/backend/db/orbital.db \".tables\")",
+      "Bash(node --check /home/benjamin/Documents/ORBITAL/public/modules/21-reports.js)",
+      "Bash(node --check /home/benjamin/Documents/ORBITAL/backend/routes/reports.routes.js)",
+      "Bash(python3 -c \"import ast, sys; ast.parse\\(open\\(''/home/benjamin/Documents/ORBITAL/backend/scripts/build_force_report.py''\\).read\\(\\)\\); print\\(''OK''\\)\")",
+      "Bash(python3 -c \"import ast; ast.parse\\(open\\(''/home/benjamin/Documents/ORBITAL/backend/scripts/build_force_report.py''\\).read\\(\\)\\); print\\(''OK''\\)\")",
+      "Bash(node --check /home/benjamin/Documents/ORBITAL/backend/services/report.service.js)",
+      "Bash(lualatex --version)",
+      "Bash(ls -la /home/benjamin/Documents/ORBITAL/data/reports/*/)",
+      "Bash(python3 -c \"import ast; ast.parse\\(open\\(''/home/benjamin/Documents/ORBITAL/backend/scripts/build_force_report.py''\\).read\\(\\)\\); print\\(''Python OK''\\)\")",
+      "Bash(node --check public/modules/21-reports.js)",
+      "Bash(node -e \":*)",
+      "Bash(node -c backend/services/local-screening.service.js)",
+      "Bash(find /home/benjamin/Documents/ORBITAL -type d -not -path */node_modules* -not -path */TLE* -not -path */GPSJAM* -not -path */data* -not -path */.git*)",
+      "Bash(grep -l \"ORBITAL\" /home/benjamin/Documents/ORBITAL/*.md)",
+      "Bash(node --check /home/benjamin/Documents/ORBITAL/public/modules/20-plots-studio.js)",
+      "Bash(grep -n \"satellite\\\\.js\\\\|sgp4\\\\|satrec\\\\|twoline2\\\\|propagate\" /home/benjamin/Documents/ORBITAL/public/modules/*.js)"
     ]
   }
 }

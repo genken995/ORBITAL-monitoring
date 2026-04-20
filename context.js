@@ -6,6 +6,7 @@
 const path         = require('path');
 const fs           = require('fs');
 const EventEmitter = require('events');
+const { OrbitalDB } = require('./backend/db/database');
 
 function createContext(config) {
   const DATA_DIR = path.join(__dirname, 'data');
@@ -45,6 +46,9 @@ function createContext(config) {
     OPS_HISTORY_MAX: 800,
   };
 
+  // ── DB (created early so pushOpsEvent can reference it) ─────────────────
+  const db = new OrbitalDB();
+
   // ── Ops log helpers ──────────────────────────────────────────────────────
   const OPS_DEDUP_WINDOW_MS = 120_000;
   function pushOpsEvent(type, message, meta = {}) {
@@ -57,6 +61,7 @@ function createContext(config) {
     state.opsHistory.push(event);
     if (state.opsHistory.length > state.OPS_HISTORY_MAX) state.opsHistory.shift();
     setImmediate(() => {
+      try { db.logOps(type, message, meta); } catch (_) {}
       try { fs.writeFileSync(PATHS.opsLog, JSON.stringify({ events: state.opsHistory }, null, 2)); } catch (_) {}
     });
   }
@@ -82,13 +87,23 @@ function createContext(config) {
     state.providers[name].errorMsg = msg;
   }
 
-  // ── Load persisted ops history ───────────────────────────────────────────
+  // ── Load persisted ops history (SQLite primary, JSON fallback) ───────────
+  let _opsLoaded = false;
   try {
-    if (fs.existsSync(PATHS.opsLog)) {
-      const raw = JSON.parse(fs.readFileSync(PATHS.opsLog, 'utf8'));
-      if (Array.isArray(raw.events)) state.opsHistory = raw.events.slice(-state.OPS_HISTORY_MAX);
+    const opsRows = db.getOpsLog(state.OPS_HISTORY_MAX);
+    if (opsRows.length > 0) {
+      state.opsHistory = opsRows.slice().reverse();  // getOpsLog is newest-first; reverse for chrono
+      _opsLoaded = true;
     }
   } catch (_) {}
+  if (!_opsLoaded) {
+    try {
+      if (fs.existsSync(PATHS.opsLog)) {
+        const raw = JSON.parse(fs.readFileSync(PATHS.opsLog, 'utf8'));
+        if (Array.isArray(raw.events)) state.opsHistory = raw.events.slice(-state.OPS_HISTORY_MAX);
+      }
+    } catch (_) {}
+  }
 
   // ── SSE registry ─────────────────────────────────────────────────────────
   const sseClients = new Set();
@@ -136,6 +151,7 @@ function createContext(config) {
     config,
     DATA_PATHS: PATHS,
     state,
+    db,
     sseClients,
     eventBus,
     pushOpsEvent,

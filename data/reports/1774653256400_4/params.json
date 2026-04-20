@@ -1,0 +1,15 @@
+{
+  "primarySatnums": [
+    "59135"
+  ],
+  "primaryNames": [
+    "VSP RF A1"
+  ],
+  "screenDescription": "full catalogue (30158 satellites)",
+  "windowDays": 7,
+  "observerName": "N/A",
+  "observerLat": 0,
+  "observerLon": 0,
+  "generatedAt": "2026-03-27T23:14:16.400Z",
+  "dbPath": "/home/benjamin/Documents/ORBITAL/data/orbital.db"
+}

@@ -146,6 +146,17 @@ class WatchlistService {
   }
 
   _load() {
+    // Primary: SQLite
+    const db = this.ctx.db;
+    if (db) {
+      try {
+        this.watchlists = db.getWatchlists();
+        return;
+      } catch (e) {
+        console.warn('[watchlist] SQLite load failed, falling back to JSON:', e.message);
+      }
+    }
+    // Fallback: JSON file
     try {
       if (fs.existsSync(this.FILE)) {
         const raw = JSON.parse(fs.readFileSync(this.FILE, 'utf8'));
@@ -155,9 +166,17 @@ class WatchlistService {
   }
 
   _save() {
+    // Primary: SQLite
+    const db = this.ctx.db;
+    if (db) {
+      try { db.saveWatchlists(this.watchlists); } catch (e) {
+        console.warn('[watchlist] SQLite save failed:', e.message);
+      }
+    }
+    // Backup: JSON file
     try {
       fs.writeFileSync(this.FILE, JSON.stringify(this.watchlists, null, 2));
-    } catch (e) { console.warn('[watchlist] Save failed:', e.message); }
+    } catch (_) {}
   }
 }
 

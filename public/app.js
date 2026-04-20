@@ -72,6 +72,8 @@ async function loadLegacyModules() {
     '/modules/19-altitude-plot.js',
     '/modules/20-plots-studio.js',
     '/modules/15-sda.js',
+    '/modules/21-reports.js',
+    '/modules/22-isr-passes.js',
   ].map(m => load(m).catch(e => console.error('[app]', e.message))));
 
   // Phase 2: startup must be last — it fires the first /api/status fetch + SSE

@@ -1,0 +1,63 @@
+{
+  "generatedAt": "2026-03-30T14:18:22.891Z",
+  "elapsed": 0,
+  "results": [
+    {
+      "norad1": "62686",
+      "name1": "FOSSASAT-2E18 (TAT-A)",
+      "norad2": "66699",
+      "name2": "IRIDE FM5",
+      "tca": "2026-04-01T15:50:46.935Z",
+      "tcaMs": 1775058646935,
+      "missDistKm": 5.578,
+      "relVelKms": 0.64,
+      "pc": 0,
+      "hbrMeters": 12,
+      "riskLevel": 1,
+      "label": "Low",
+      "severity": "LOW",
+      "durationSec": 24,
+      "entryMs": 1775058634935,
+      "exitMs": 1775058658935,
+      "source": "local-screening"
+    },
+    {
+      "norad1": "62686",
+      "name1": "FOSSASAT-2E18 (TAT-A)",
+      "norad2": "63986",
+      "name2": "SCS-01 E",
+      "tca": "2026-04-01T15:50:46.876Z",
+      "tcaMs": 1775058646876,
+      "missDistKm": 5.639,
+      "relVelKms": 0.64,
+      "pc": 0,
+      "hbrMeters": 12,
+      "riskLevel": 1,
+      "label": "Low",
+      "severity": "LOW",
+      "durationSec": 24,
+      "entryMs": 1775058634876,
+      "exitMs": 1775058658876,
+      "source": "local-screening"
+    },
+    {
+      "norad1": "62686",
+      "name1": "FOSSASAT-2E18 (TAT-A)",
+      "norad2": "65940",
+      "name2": "2025-226C",
+      "tca": "2026-04-03T15:39:12.186Z",
+      "tcaMs": 1775230752186,
+      "missDistKm": 8.791,
+      "relVelKms": 0.034,
+      "pc": 0,
+      "hbrMeters": 12,
+      "riskLevel": 1,
+      "label": "Low",
+      "severity": "LOW",
+      "durationSec": 268,
+      "entryMs": 1775230621186,
+      "exitMs": 1775230889186,
+      "source": "local-screening"
+    }
+  ]
+}

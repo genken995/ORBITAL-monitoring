@@ -13,6 +13,14 @@ module.exports = function miscRoutes(ctx) {
   const router = express.Router();
   const { state, pushOpsEvent, DATA_PATHS } = ctx;
 
+  // ── DB stats ──────────────────────────────────────────────────────────────
+  router.get('/api/db/stats', (req, res) => {
+    const db = ctx.db;
+    if (!db) return res.status(503).json({ error: 'DB not available' });
+    try { res.json(db.getStats()); }
+    catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   // ── Confidence ────────────────────────────────────────────────────────────
   router.get('/api/confidence', (req, res) => {
     const svc = ctx.services.confidence;

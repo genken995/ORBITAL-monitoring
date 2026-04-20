@@ -58,6 +58,8 @@ const { FragmentationService }   = require('./backend/services/fragmentation.ser
 // Phase 4 — Export + C2 webhooks
 const { ExportService }          = require('./backend/services/export.service');
 const { WebhookService }         = require('./backend/services/webhook.service');
+// Reports
+const { ReportService }          = require('./backend/services/report.service');
 
 // Init providers first (others depend on them)
 initProviders(ctx);
@@ -87,6 +89,7 @@ ctx.services.fragmentation = new FragmentationService(ctx);
 // Phase 4
 ctx.services.export        = new ExportService(ctx);
 ctx.services.webhook       = new WebhookService(ctx);
+ctx.services.report        = new ReportService(ctx);
 
 // ─── Static: serve public/ and legacy orbital-elements.html ──────────────────
 app.use(express.static(path.join(__dirname, 'public'), {
@@ -123,6 +126,7 @@ const miscRoutes         = require('./backend/routes/misc.routes');
 const sdaRoutes          = require('./backend/routes/sda.routes');
 const exportRoutes       = require('./backend/routes/export.routes');
 const webhookRoutes      = require('./backend/routes/webhook.routes');
+const reportsRoutes      = require('./backend/routes/reports.routes');
 
 app.use(sseRoutes(ctx));
 app.use(statusRoutes(ctx));
@@ -137,6 +141,7 @@ app.use(miscRoutes(ctx));
 app.use(sdaRoutes(ctx));
 app.use(exportRoutes(ctx));
 app.use(webhookRoutes(ctx));
+app.use(reportsRoutes(ctx));
 
 // ─── Error handler ────────────────────────────────────────────────────────────
 const { errorHandler } = require('./backend/middleware/error');
@@ -168,6 +173,7 @@ ctx.services.sitrep.init();
 ctx.services.screening.init();
 ctx.services.fragmentation.init();
 ctx.services.export.init();
+ctx.services.report.init();
 ctx.services.webhook.init();   // must be last — wraps ctx.broadcastSSE
 
 // ─── Start scheduler (periodic tasks) ────────────────────────────────────────

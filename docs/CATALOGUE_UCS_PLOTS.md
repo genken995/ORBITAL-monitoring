@@ -602,25 +602,25 @@ Constantes : `R_EARTH = 6378.137 km`, `MU = 398600.4418 km³/s²`
 
 ```javascript
 [
-  { id: 'altitude',  name: '📈 Altitude Evolution',
+  { id: 'altitude',  name: 'Altitude Evolution',
     series: ['apogee','meanAlt','perigee'], fill: 'meanAlt' },
 
-  { id: 'geo-lon',   name: '🌐 GEO Longitude Drift',
+  { id: 'geo-lon',   name: 'GEO Longitude Drift',
     series: ['geoLon'] },
 
-  { id: 'inc-time',  name: '📐 Inclination vs Time',
+  { id: 'inc-time',  name: 'Inclination vs Time',
     series: ['inc'] },
 
-  { id: 'ecc-time',  name: '⭕ Eccentricity vs Time',
+  { id: 'ecc-time',  name: 'Eccentricity vs Time',
     series: ['ecc'] },
 
-  { id: 'raan-time', name: '🧭 RAAN vs Time',
+  { id: 'raan-time', name: 'RAAN vs Time',
     series: ['raan'] },
 
-  { id: 'sma-time',  name: '📏 Semi-major Axis',
+  { id: 'sma-time',  name: 'Semi-major Axis',
     series: ['sma'] },
 
-  { id: 'period',    name: '⏱ Orbital Period',
+  { id: 'period',    name: 'Orbital Period',
     series: ['period'] },
 ]
 ```

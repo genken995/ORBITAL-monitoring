@@ -365,11 +365,12 @@ module.exports = function sdaRoutes(ctx) {
 
   router.post('/api/screening/run', (req, res) => {
     const s = svc('screening', res); if (!s) return;
-    const { watchlist, hours, screenCatalog } = req.body || {};
+    const { watchlist, hours, screenCatalog, primarySatnums } = req.body || {};
     const result = s.run({
-      watchlistName: watchlist || null,
-      hours:         Math.min(72, Math.max(1, parseFloat(hours) || 24)),
-      screenCatalog: !!screenCatalog,
+      watchlistName:  watchlist || null,
+      hours:          Math.min(168, Math.max(1, parseFloat(hours) || 24)),
+      screenCatalog:  !!screenCatalog,
+      primarySatnums: Array.isArray(primarySatnums) && primarySatnums.length ? primarySatnums : null,
     });
     if (result.error) return res.status(409).json(result);
     res.json(result);

@@ -19,7 +19,7 @@ data/tle-history/
 # On ignore les catalogues téléchargés et les versions compilées
 TLE/
 saved_plots/
-
+zig4n2Sn
 # --- FICHIERS DE CONFIG SENSIBLES ---
 # Ne jamais envoyer tes accès SpaceTrack ou tes clés API sur GitHub
 .env
